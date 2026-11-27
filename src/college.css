@@ -1,0 +1,15 @@
+/* The base viewer styling is shared with MEETA Workspace. */
+.college-page .campus-views { flex-wrap: wrap; }
+.college-page .touch-guide { display: none; }
+.college-page .workspace-viewer.is-expanded { position: fixed; z-index: 100; inset: 0; width: 100%; height: 100dvh; border: 0; border-radius: 0; display: flex; flex-direction: column; }
+.college-page .workspace-viewer.is-expanded .workspace-stage { flex: 1; min-height: 0; height: auto; }
+.college-page .workspace-viewer.is-expanded .workspace-guide { flex: none; }
+body.campus-expanded { overflow: hidden; }
+@media (max-width: 660px) {
+  .college-page .campus-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  .college-page .workspace-guide { flex-wrap: wrap; gap: 3px; }
+  .college-page .touch-guide { display: inline; font-size: 10px; width: 100%; }
+  .college-page .workspace-stage { height: max(400px, calc(100svh - 240px)); }
+  .college-page .workspace-viewer:fullscreen .workspace-stage, .college-page .workspace-viewer.is-expanded .workspace-stage { height: auto; min-height: 0; }
+  .college-page .camera-group { flex-wrap: wrap; justify-content: center; }
+}
