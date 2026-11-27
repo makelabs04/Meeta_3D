@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Explore Sri Vijay Vidyalaya College of Arts and Science in an interactive 3D campus viewer by MAKE Labs.">
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <title>College 3D Explorer · MAKE Labs</title>
+  <link rel="stylesheet" href="./src/workspace.css">
+  <link rel="stylesheet" href="./src/college.css">
+</head>
+<body>
+  <div class="workspace-page college-page">
+    <header class="workspace-header">
+      <div class="workspace-header-inner">
+        <div class="workspace-brand">
+          <img src="./assets/make-labs-logo.png" alt="MAKE Labs — Powering Progress" width="206" height="50">
+          <span class="brand-separator" aria-hidden="true"></span>
+          <span class="brand-label">3D Campus Explorer</span>
+        </div>
+      </div>
+    </header>
+    <main class="workspace-main">
+      <div class="workspace-heading">
+        <div class="workspace-heading-text">
+          <p class="workspace-eyebrow"><span></span> MAKE Labs · 3D visualization</p>
+          <h1>Sri Vijay Vidyalaya College<span>.</span></h1>
+          <p>College of Arts and Science · Nallampalli, Dharmapuri · Interactive campus view</p>
+        </div>
+        <button id="fullscreen" class="head-fullscreen" type="button" aria-label="Make campus viewer fullscreen" aria-pressed="false"><span aria-hidden="true">⛶</span> Fullscreen</button>
+      </div>
+      <section class="workspace-viewer" id="workspace-viewer" aria-label="Interactive 3D college campus">
+        <div class="workspace-stage" id="workspace-stage">
+          <canvas id="factory-canvas" tabindex="0" aria-label="3D campus: drag to rotate, right-drag to pan, scroll to zoom" aria-describedby="campus-guide">WebGL is required for this viewer.</canvas>
+          <div class="stage-topline"><span class="live-mark" aria-hidden="true"></span><span>CAMPUS / 3D</span></div>
+          <div class="area-quickbar campus-views" role="group" aria-label="Campus camera views">
+            <button type="button" data-view="overview" aria-pressed="true" disabled>Overview</button>
+            <button type="button" data-view="front" aria-pressed="false" disabled>Front</button>
+            <button type="button" data-view="rear" aria-pressed="false" disabled>Rear</button>
+            <button type="button" data-view="left" aria-pressed="false" disabled>Left</button>
+            <button type="button" data-view="right" aria-pressed="false" disabled>Right</button>
+            <button type="button" data-view="top" aria-pressed="false" disabled>Top</button>
+          </div>
+          <div id="factory-loading" class="factory-loading" role="status" aria-live="polite">
+            <div class="loading-track"><span></span></div>
+            <strong id="factory-loading-title">Loading college campus…</strong>
+            <small id="factory-loading-detail">Preparing 3D environment</small>
+            <button id="factory-retry" type="button" hidden>Try again</button>
+          </div>
+          <div class="workspace-toolbar" role="group" aria-label="Campus camera controls">
+            <div class="toolbar-group camera-group">
+              <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out" disabled>−</button>
+              <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in" disabled>+</button>
+              <button type="button" id="view-front" title="Front view" disabled>Front</button>
+              <button type="button" id="view-top" title="Top-down view" disabled>Top</button>
+              <button type="button" id="view-bottom" title="View from below" disabled>Bottom</button>
+              <button type="button" id="fit" title="Fit the entire campus" aria-label="Fit campus" disabled>⟲ <span class="fit-text">Fit campus</span></button>
+              <button type="button" id="stage-fullscreen" title="Toggle viewer fullscreen" aria-label="Toggle viewer fullscreen" aria-pressed="false">⛶</button>
+            </div>
+          </div>
+        </div>
+        <div class="workspace-guide" id="campus-guide">
+          <span id="factory-status" role="status" aria-live="polite">Loading campus scene…</span>
+          <span class="guide-actions">Drag to rotate <b>·</b> Right-drag to pan <b>·</b> Scroll to zoom</span>
+          <span class="touch-guide">Drag to rotate · Pinch to zoom · Two fingers to pan</span>
+        </div>
+      </section>
+      <footer class="workspace-footer"><span>MAKE Labs Research and Development</span><span>SVVCAS · Interactive 3D campus</span></footer>
+    </main>
+  </div>
+  <noscript>Enable JavaScript to explore the college campus.</noscript>
+  <script type="module" src="./src/college.js"></script>
+</body>
+</html>
