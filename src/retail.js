@@ -7,39 +7,58 @@ let stage,ready=false,busy=false,voiceToken=0;
 const synth = window.speechSynthesis;
 const voiceSupported = !!synth && typeof window.SpeechSynthesisUtterance === 'function';
 const announcements = {
-  outdoor: 'Hello, and welcome to Style Mart! I am Meeta, your shopping assistant. Come inside and discover our latest designs, new arrivals, and exciting offers. We would love to help you find something special.',
-  indoor: 'Welcome to Style Mart. I am here to help you shop. Explore our latest collections, ask me about offers, or let me guide you to the section you are looking for. Enjoy your shopping experience!'
+  en: {
+    outdoor: 'Hello, and welcome to Style Mart! I am Meeta, your shopping assistant. Come inside and discover our latest designs, new arrivals, and exciting offers. We would love to help you find something special.',
+    indoor: 'Welcome to Style Mart. I am here to help you shop. Explore our latest collections, ask me about offers, or let me guide you to the section you are looking for. Enjoy your shopping experience!'
+  },
+  ta: {
+    outdoor: 'வணக்கம்! ஸ்டைல் மார்ட் கடைக்கு உங்களை அன்புடன் வரவேற்கிறேன். நான் மீட்டா, உங்கள் ஷாப்பிங் உதவியாளர். புதிய ஆடை வடிவமைப்புகள், புதிய வரவுகள் மற்றும் சிறப்புத் தள்ளுபடிகளைக் காண உள்ளே வாருங்கள். உங்களுக்குப் பிடித்த ஆடைகளைத் தேர்வு செய்ய நான் உதவுகிறேன்.',
+    indoor: 'ஸ்டைல் மார்ட்டிற்கு வருக! நான் மீட்டா. எங்களிடம் உள்ள புதிய ஆடை வகைகளையும் சிறப்புச் சலுகைகளையும் பாருங்கள். உங்களுக்கு விருப்பமான ஆடைகள், விலை மற்றும் தள்ளுபடி பற்றிய தகவல்களை என்னிடம் கேளுங்கள். நீங்கள் தேடும் பகுதிக்கு வழிகாட்ட நான் தயாராக இருக்கிறேன். இனிய ஷாப்பிங் அனுபவம் அமைய வாழ்த்துகள்!'
+  }
 };
 let currentUtterance = null;
 let voiceList = [];
+const voicePreferences = {en:'auto',ta:'auto'};
+const languageSelect = document.createElement('select');
+languageSelect.id = 'retail-language-choice';
+languageSelect.setAttribute('aria-label','MEETA speaking language');
+languageSelect.add(new Option('English','en'));
+languageSelect.add(new Option('தமிழ் (Tamil)','ta'));
+const languageLabel = document.createElement('label');
+languageLabel.htmlFor = languageSelect.id;
+languageLabel.textContent = 'Language';
 const voiceSelect = document.createElement('select');
 voiceSelect.id = 'retail-voice-choice';
 voiceSelect.setAttribute('aria-label', 'MEETA speaking voice');
 const voiceLabel = document.createElement('label');
 voiceLabel.htmlFor = voiceSelect.id;
 voiceLabel.textContent = 'Voice';
-$('voice-stop').parentElement.append(voiceLabel, voiceSelect);
+$('voice-stop').parentElement.append(languageLabel,languageSelect,voiceLabel,voiceSelect);
 function voiceRank(v) {
   const name = v.name.toLowerCase();
   const lang = v.lang.toLowerCase().replace('_','-');
-  let score = lang.startsWith('en-in') ? 35 : lang.startsWith('en-gb') ? 16 : lang.startsWith('en-us') ? 15 : 5;
+  let score = /^(en|ta)-in$/.test(lang) ? 35 : lang.startsWith('en-gb') ? 16 : lang.startsWith('en-us') ? 15 : 5;
   if (/natural|neural|online|premium|enhanced/.test(name)) score += 60;
   if (/google/.test(name)) score += 35;
-  if (/zira|samantha|heera|neerja|jenny|aria|female|sonia/.test(name)) score += 8;
+  if (/zira|samantha|heera|neerja|jenny|aria|female|sonia|pallavi/.test(name)) score += 8;
   if (/espeak|festival|compact/.test(name)) score -= 30;
   return score;
 }
 function refreshVoices() {
-  const previous = voiceSelect.value;
-  voiceList = voiceSupported ? synth.getVoices().filter(v => /^en(?:[-_]|$)/i.test(v.lang)).sort((a,b)=>voiceRank(b)-voiceRank(a)) : [];
+  const lang = languageSelect.value || 'en';
+  voiceList = voiceSupported ? synth.getVoices().filter(v => v.lang.toLowerCase().replace(/_/g,'-').split('-')[0]===lang).sort((a,b)=>voiceRank(b)-voiceRank(a)) : [];
   voiceSelect.replaceChildren();
-  voiceSelect.add(new Option('Auto (recommended)', 'auto'));
+  voiceSelect.add(new Option(voiceList.length ? 'Auto (recommended)' : lang==='ta' ? 'No Tamil voice found' : 'Auto (browser default)', 'auto'));
   for (const v of voiceList) voiceSelect.add(new Option(`${v.name} (${v.lang})`, v.voiceURI));
-  if ([...voiceSelect.options].some(o=>o.value===previous)) voiceSelect.value=previous;
-  voiceSelect.disabled=!voiceSupported;
+  const pref=voicePreferences[lang];
+  voiceSelect.value=[...voiceSelect.options].some(o=>o.value===pref)?pref:'auto';
+  voiceSelect.disabled=!voiceSupported || !voiceList.length;
+  languageSelect.disabled=!voiceSupported;
 }
 if (voiceSupported) { refreshVoices(); synth.addEventListener('voiceschanged', refreshVoices); }
 else refreshVoices();
+voiceSelect.addEventListener('change',()=>{voicePreferences[languageSelect.value]=voiceSelect.value;stopVoice();});
+languageSelect.addEventListener('change',()=>{stopVoice();refreshVoices();if(languageSelect.value==='ta' && !voiceList.length)voiceStatus('Tamil voice not found · Enable a Tamil speech voice on this device or try another browser.');else voiceStatus(languageSelect.value==='ta'?'தமிழ் குரல் தயார் · Press Play or select an announcement.':'English voice ready · Press Play or select an announcement.');});
 const status=s=>{$('factory-status').textContent=s;};
 const voiceStatus=s=>{$('voice-status').textContent=s;};
 function markFocus(key){for(const b of focusButtons)b.setAttribute('aria-pressed',String(b.dataset.focus===key));}
@@ -65,19 +84,25 @@ function stopVoice(){
 function startVoice(queue, changeView=false){
   stopVoice(); const token=voiceToken;
   if (!voiceSupported) return;
+  refreshVoices();
+  const language=languageSelect.value || 'en';
+  if(language==='ta' && !voiceList.length){
+    voiceStatus('Tamil voice not found · Enable a Tamil speech voice on this device or try another browser. English voice is still available.');
+    return;
+  }
   function next(index){
     if(token!==voiceToken)return;
     if(index>=queue.length){stopVoice();voiceStatus('Announcements completed · Press Play to hear again.');return;}
     const key=queue[index];
     if(changeView && ready)focus(key);
     for(const k of ['outdoor','indoor'])$(`voice-${k}`).setAttribute('aria-pressed',String(k===key));
-    const u=new SpeechSynthesisUtterance(announcements[key]);
+    const u=new window.SpeechSynthesisUtterance(announcements[language][key]);
     const selected=voiceList.find(v=>v.voiceURI===voiceSelect.value) || voiceList[0];
     if(selected) u.voice=selected;
-    u.lang=selected?.lang || 'en-IN';
-    u.rate=.92; u.pitch=1.02; u.volume=1;
+    u.lang=selected?.lang || (language==='ta'?'ta-IN':'en-IN');
+    u.rate=language==='ta'?.90:.92; u.pitch=1.02; u.volume=1;
     currentUtterance=u; // Retain a reference throughout speech.
-    const who=key==='outdoor'?'Outdoor welcome and special offers':'Indoor shopping assistance';
+    const who=(key==='outdoor'?'Outdoor welcome and special offers':'Indoor shopping assistance')+ (language==='ta'?' · Tamil':' · English');
     voiceStatus(`MEETA · Preparing ${who.toLowerCase()}…`);
     u.onstart=()=>{if(token===voiceToken)voiceStatus(`MEETA · ${who} · ${selected?.name || 'Default voice'}`);};
     u.onend=()=>{if(token===voiceToken){currentUtterance=null;next(index+1);}};
