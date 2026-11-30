@@ -1,0 +1,12 @@
+/* Retail-only additions. Shared workspace.css is not modified. */
+.retail-options {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-bottom:1px solid #d9e9f2;background:#fff;}
+.retail-group {display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#50798b;font-size:11px;}
+.retail-group button,.retail-group select {font:inherit;font-size:11px;font-weight:650;color:#42657b;background:#fff;border:1px solid #d1e4ee;border-radius:7px;padding:8px 10px;}
+.retail-group button[aria-pressed=true] {color:white;background:#00adee;border-color:#00adee;}
+.retail-group button:hover:enabled {border-color:#00adee;}
+.retail-voice-status {padding:7px 17px;background:#fff;font-size:11px;color:#66879b;border-top:1px solid #d9e9f2;}
+.workspace-viewer.is-expanded {position:fixed;inset:0;z-index:100;width:100%;height:100dvh;border:0;border-radius:0;display:flex;flex-direction:column;}
+.workspace-viewer.is-expanded .workspace-stage,.workspace-viewer:fullscreen .workspace-stage {flex:1;min-height:0;height:auto;}
+.workspace-viewer.is-expanded .retail-options,.workspace-viewer:fullscreen .retail-options {flex:none;}
+body.retail-expanded {overflow:hidden;}
+@media(max-width:660px) {.retail-options {padding:8px;gap:5px;} .retail-group {gap:4px;} .retail-group button,.retail-group select {padding:7px 6px;font-size:10px;} .area-quickbar button {white-space:normal;}}
