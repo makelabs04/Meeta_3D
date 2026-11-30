@@ -13,3 +13,9 @@ body.campus-expanded { overflow: hidden; }
   .college-page .workspace-viewer:fullscreen .workspace-stage, .college-page .workspace-viewer.is-expanded .workspace-stage { height: auto; min-height: 0; }
   .college-page .camera-group { flex-wrap: wrap; justify-content: center; }
 }
+
+.campus-animation-bar {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#fff;border-bottom:1px solid #d8e8f1;}
+.campus-floor-controls,.campus-play-controls {display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.campus-animation-bar button,.campus-animation-bar select {font:inherit;font-size:12px;font-weight:600;padding:7px 10px;border:1px solid #d1e3ed;border-radius:7px;background:#fff;color:#31576a;cursor:pointer;}
+.campus-animation-bar button[aria-pressed=true] {background:#00adee;border-color:#00adee;color:#fff;}
+.campus-animation-bar button:disabled,.campus-animation-bar select:disabled {opacity:.5;cursor:default;}

@@ -5,7 +5,8 @@ const canvas = $('factory-canvas');
 const loading = $('factory-loading');
 const viewer = $('workspace-viewer');
 const viewButtons = [...document.querySelectorAll('[data-view]')];
-const controlIds = ['zoom-in', 'zoom-out', 'view-front', 'view-top', 'view-bottom', 'fit'];
+const floorButtons = [...document.querySelectorAll('[data-floor]')];
+const controlIds = ['campus-play','campus-restart','campus-speed','zoom-in', 'zoom-out', 'view-front', 'view-top', 'view-bottom', 'fit'];
 const titles = { overview: 'Campus overview', front: 'Front view', rear: 'Rear view', left: 'Left view', right: 'Right view', top: 'Top view', bottom: 'Bottom view' };
 let stage, loadingNow = false, ready = false;
 
@@ -18,6 +19,7 @@ function setReady(value) {
   ready = value;
   for (const id of controlIds) $(id).disabled = !value;
   for (const button of viewButtons) button.disabled = !value;
+  for (const button of floorButtons) button.disabled = !value;
 }
 function selectView(name) {
   if (!ready || !stage?.view(name)) return;
@@ -42,6 +44,8 @@ async function loadCampus() {
     });
     if (stage.disposed) return;
     loading.hidden = true; setReady(true); markView('overview');
+    $('campus-play').textContent = stage.playing ? 'Pause' : 'Play';
+    for (const b of floorButtons) { b.disabled = b.dataset.floor !== 'campus' && !stage.floorGroups[b.dataset.floor]; b.setAttribute('aria-pressed', String(b.dataset.floor === 'campus')); }
     status('Campus overview · Drag to explore');
   } catch (error) {
     console.error('College campus could not load:', error);
@@ -52,6 +56,15 @@ async function loadCampus() {
     $('factory-retry').hidden = false; status('Model unavailable');
   } finally { loadingNow = false; }
 }
+for (const button of floorButtons) button.addEventListener('click', () => {
+  if (!ready || !stage.selectFloor(button.dataset.floor)) return;
+  for (const b of floorButtons) b.setAttribute('aria-pressed', String(b === button));
+  markView(button.dataset.floor === 'campus' ? 'overview' : 'top');
+  status(`${button.textContent} · Drag to explore`);
+});
+$('campus-play').addEventListener('click', () => { if (!ready) return; if (stage.playing) stage.pause(); else stage.play(); $('campus-play').textContent = stage.playing ? 'Pause' : 'Play'; });
+$('campus-restart').addEventListener('click', () => { if (ready) stage.resetAnimation(); });
+$('campus-speed').addEventListener('change', e => { if (ready) stage.setSpeed(Number(e.target.value)); });
 for (const button of viewButtons) button.addEventListener('click', () => selectView(button.dataset.view));
 for (const name of ['front', 'top', 'bottom']) $(`view-${name}`).addEventListener('click', () => selectView(name));
 $('fit').addEventListener('click', () => selectView('overview'));
