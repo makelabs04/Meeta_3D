@@ -31,6 +31,19 @@
         <button id="fullscreen" class="head-fullscreen" type="button" aria-label="Make campus viewer fullscreen" aria-pressed="false"><span aria-hidden="true">⛶</span> Fullscreen</button>
       </div>
       <section class="workspace-viewer" id="workspace-viewer" aria-label="Interactive 3D college campus">
+        <div class="campus-animation-bar" aria-label="Floor and animation controls">
+          <div class="campus-floor-controls" role="group" aria-label="Select floor">
+            <button type="button" data-floor="campus" aria-pressed="true" disabled>Exterior</button>
+            <button type="button" data-floor="ground" aria-pressed="false" disabled>Ground floor</button>
+            <button type="button" data-floor="first" aria-pressed="false" disabled>First floor</button>
+            <button type="button" data-floor="second" aria-pressed="false" disabled>Second floor</button>
+          </div>
+          <div class="campus-play-controls" role="group" aria-label="Animation playback">
+            <button id="campus-play" type="button" disabled>Pause</button>
+            <button id="campus-restart" type="button" disabled>Restart</button>
+            <select id="campus-speed" aria-label="Animation speed" disabled><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+          </div>
+        </div>
         <div class="workspace-stage" id="workspace-stage">
           <canvas id="factory-canvas" tabindex="0" aria-label="3D campus: drag to rotate, right-drag to pan, scroll to zoom" aria-describedby="campus-guide">WebGL is required for this viewer.</canvas>
           <div class="stage-topline"><span class="live-mark" aria-hidden="true"></span><span>CAMPUS / 3D</span></div>
