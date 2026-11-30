@@ -1,15 +1,12 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 
-export default defineConfig({
-  base: './',
-  build: {
-    rollupOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        workspace: fileURLToPath(new URL('./meetaworkspace.html', import.meta.url)),
-        college: fileURLToPath(new URL('./college.html', import.meta.url))
-      }
-    }
-  }
-});
+// Keep the existing MEETA, workspace and college entries, and add retail.
+// The college page is optional for installations using the original ZIP.
+const input = Object.fromEntries(
+  Object.entries({ main: 'index.html', workspace: 'meetaworkspace.html', college: 'college.html', retail: 'meetashop.html' })
+    .map(([key, file]) => [key, fileURLToPath(new URL(`./${file}`, import.meta.url))])
+    .filter(([, path]) => existsSync(path))
+);
+export default defineConfig({ base: './', build: { rollupOptions: { input } } });

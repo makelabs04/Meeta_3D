@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Explore MEETA welcoming shoppers and assisting customers inside a five-store retail complex.">
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <title>MEETA for Shops · MAKE Labs</title>
+  <link rel="stylesheet" href="./src/workspace.css">
+  <link rel="stylesheet" href="./src/retail.css">
+</head>
+<body>
+  <div class="workspace-page">
+    <header class="workspace-header">
+      <div class="workspace-header-inner">
+        <div class="workspace-brand">
+          <img src="./assets/make-labs-logo.png" alt="MAKE Labs — Powering Progress" width="206" height="50">
+          <span class="brand-separator" aria-hidden="true"></span>
+          <span class="brand-label">Smart Retail Explorer</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace-main">
+      <div class="workspace-heading">
+        <div class="workspace-heading-text">
+          <p class="workspace-eyebrow"><span></span> MAKE Labs · Smart retail</p>
+          <h1>MEETA for Shops<span>.</span></h1>
+          <p>Explore five storefronts, customer welcomes, special offers and in-store assistance.</p>
+        </div>
+        <button id="fullscreen" class="head-fullscreen" type="button" aria-label="Make retail viewer fullscreen" aria-pressed="false"><span aria-hidden="true">⛶</span> Fullscreen</button>
+      </div>
+
+      <section class="workspace-viewer" id="workspace-viewer" aria-label="Interactive MEETA retail complex">
+        <div class="retail-options" aria-label="Retail options">
+          <div class="retail-group"><button id="cutaway" type="button" aria-pressed="false" disabled>Show interiors</button><label for="speed">Speed</label><select id="speed" disabled><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+          <div class="retail-group"><button id="voice-outdoor" type="button" aria-pressed="false" disabled>Outdoor announcement</button><button id="voice-indoor" type="button" aria-pressed="false" disabled>Indoor announcement</button><button id="voice-stop" type="button" disabled>Stop voice</button></div>
+        </div>
+        <div class="workspace-stage" id="workspace-stage">
+          <canvas id="factory-canvas" tabindex="0" aria-label="3D retail complex: drag to rotate, right-drag to pan, scroll to zoom"></canvas>
+          <div class="stage-topline"><span class="live-mark" aria-hidden="true"></span><span>SMART RETAIL / 3D</span></div>
+          <div class="area-quickbar" role="group" aria-label="Focus the camera on a retail area">
+            <button type="button" data-focus="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-focus="outdoor" aria-pressed="false">Outdoor MEETA</button>
+            <button type="button" data-focus="indoor" aria-pressed="false">Indoor MEETA</button>
+            <button type="button" data-focus="shops" aria-pressed="false">Shops</button>
+          </div>
+
+          <div id="factory-loading" class="factory-loading" role="status" aria-live="polite">
+            <div class="loading-track"><span></span></div>
+            <strong id="factory-loading-title">Loading MEETA Retail Complex…</strong>
+            <small id="factory-loading-detail">Preparing 3D environment</small>
+            <button id="factory-retry" type="button" hidden>Try again</button>
+          </div>
+
+          <div class="workspace-toolbar" role="group" aria-label="Retail animation and camera controls">
+            <div class="toolbar-group playback-group" role="group" aria-label="Animation playback">
+              <button type="button" id="play" title="Play retail animations" aria-label="Play animation" disabled><span aria-hidden="true">▶</span> <span class="button-text">Play</span></button>
+              <button type="button" id="pause" title="Pause at current animation frame" aria-label="Pause animation" disabled><span aria-hidden="true">Ⅱ</span> <span class="button-text">Pause</span></button>
+              <button type="button" id="stop" title="Stop and return to the start" aria-label="Stop animation" disabled><span aria-hidden="true">■</span> <span class="button-text">Stop</span></button>
+            </div>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <div class="toolbar-group camera-group" role="group" aria-label="Camera controls">
+              <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out" disabled>−</button>
+              <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in" disabled>+</button>
+              <button type="button" id="view-front" title="Front view" disabled>Front</button>
+              <button type="button" id="view-top" title="Top-down view" disabled>Top</button>
+              <button type="button" id="view-bottom" title="View from below" disabled>Bottom</button>
+              <button type="button" id="fit" title="Fit the entire complex" disabled>⟲ <span class="fit-text">Fit complex</span></button>
+              <button type="button" id="stage-fullscreen" title="Toggle viewer fullscreen" aria-label="Toggle viewer fullscreen">⛶</button>
+            </div>
+          </div>
+        </div>
+        <div class="retail-voice-status" id="voice-status" role="status">Optional demo announcements · Tap to hear MEETA.</div>
+        <div class="workspace-guide">
+          <span id="factory-status" role="status" aria-live="polite">Loading retail scene…</span>
+          <span class="guide-actions">Drag to rotate <b>·</b> Right-drag to pan <b>·</b> Scroll to zoom</span>
+        </div>
+      </section>
+      <footer class="workspace-footer"><span>MAKE Labs Research and Development</span><span>MEETA Smart Retail · Interactive 3D workspace</span></footer>
+    </main>
+  </div>
+  <noscript>Enable JavaScript to explore MEETA Smart Retail.</noscript>
+
+  <script type="module" src="./src/retail.js"></script>
+</body>
+</html>
