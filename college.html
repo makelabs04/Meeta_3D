@@ -59,9 +59,17 @@
           </div>
           <div class="campus-robot-group campus-robot-audio" role="group" aria-label="MEETA audio controls">
             <select id="robot-language" aria-label="MEETA voice language" disabled><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option></select>
+            <select id="robot-voice" aria-label="MEETA voice selection" disabled><option value="female" selected>Female (preferred)</option><option value="male">Male (preferred)</option></select>
             <button type="button" id="robot-replay" disabled>Replay voice</button>
             <button type="button" id="robot-mute" aria-pressed="false" disabled>Mute</button>
           </div>
+        </div>
+        <div class="campus-robot-bar campus-navigation-bar" role="group" aria-label="Room navigation">
+          <span class="campus-robot-label">Campus navigation</span>
+          <select id="campus-room" aria-label="Choose classroom or laboratory" disabled><option value="">Choose a destination</option></select>
+          <button type="button" id="room-guide" disabled>Guide to entrance</button>
+          <button type="button" id="room-enter" disabled>Enter room</button>
+          <button type="button" id="room-back" disabled>Back to corridor</button>
         </div>
         <div class="workspace-stage" id="workspace-stage">
           <canvas id="factory-canvas" tabindex="0" aria-label="3D campus: drag to rotate, right-drag to pan, scroll to zoom" aria-describedby="campus-guide">WebGL is required for this viewer.</canvas>
