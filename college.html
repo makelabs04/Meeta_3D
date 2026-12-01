@@ -44,6 +44,25 @@
             <select id="campus-speed" aria-label="Animation speed" disabled><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
           </div>
         </div>
+        <div class="campus-robot-bar" aria-label="MEETA robot selection">
+          <div class="campus-robot-group" role="group" aria-label="Outdoor MEETA robots">
+            <span class="campus-robot-label">MEETA · Outdoor</span>
+            <button type="button" data-robot="MEETA-01" aria-pressed="false" disabled>Main gate</button>
+            <button type="button" data-robot="MEETA-02" aria-pressed="false" disabled>Campus road</button>
+            <button type="button" data-robot="MEETA-03" aria-pressed="false" disabled>Entrance</button>
+          </div>
+          <div class="campus-robot-group" role="group" aria-label="Indoor MEETA robots">
+            <span class="campus-robot-label">MEETA · Indoor</span>
+            <button type="button" data-robot="MEETA-04" aria-pressed="false" disabled>Reception</button>
+            <button type="button" data-robot="MEETA-05" aria-pressed="false" disabled>First-floor corridor</button>
+            <button type="button" data-robot="MEETA-06" aria-pressed="false" disabled>Computer lab</button>
+          </div>
+          <div class="campus-robot-group campus-robot-audio" role="group" aria-label="MEETA audio controls">
+            <select id="robot-language" aria-label="MEETA voice language" disabled><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option></select>
+            <button type="button" id="robot-replay" disabled>Replay voice</button>
+            <button type="button" id="robot-mute" aria-pressed="false" disabled>Mute</button>
+          </div>
+        </div>
         <div class="workspace-stage" id="workspace-stage">
           <canvas id="factory-canvas" tabindex="0" aria-label="3D campus: drag to rotate, right-drag to pan, scroll to zoom" aria-describedby="campus-guide">WebGL is required for this viewer.</canvas>
           <div class="stage-topline"><span class="live-mark" aria-hidden="true"></span><span>CAMPUS / 3D</span></div>
