@@ -5,6 +5,8 @@ const canvas = $('factory-canvas');
 const loading = $('factory-loading');
 const viewer = $('workspace-viewer');
 const viewButtons = [...document.querySelectorAll('[data-view]')];
+const robotButtons = [...document.querySelectorAll('[data-robot]')];
+let activeRobot = null;
 const floorButtons = [...document.querySelectorAll('[data-floor]')];
 const controlIds = ['campus-play','campus-restart','campus-speed','zoom-in', 'zoom-out', 'view-front', 'view-top', 'view-bottom', 'fit'];
 const titles = { overview: 'Campus overview', front: 'Front view', rear: 'Rear view', left: 'Left view', right: 'Right view', top: 'Top view', bottom: 'Bottom view' };
@@ -15,14 +17,30 @@ function markView(name) {
   for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === name));
   for (const key of ['front', 'top', 'bottom']) $(`view-${key}`).setAttribute('aria-pressed', String(key === name));
 }
+function clearRobotSelection() {
+  activeRobot = null;
+  for (const b of robotButtons) b.setAttribute('aria-pressed','false');
+  $('robot-replay').disabled = true;
+}
+function voiceStatus(message) {
+  if (activeRobot) status(`${activeRobot.textContent} · ${message}`);
+}
+function syncFloor() {
+  for (const b of floorButtons) b.setAttribute('aria-pressed', String(b.dataset.floor === stage.floor));
+}
 function setReady(value) {
   ready = value;
   for (const id of controlIds) $(id).disabled = !value;
   for (const button of viewButtons) button.disabled = !value;
   for (const button of floorButtons) button.disabled = !value;
+  for (const b of robotButtons) b.disabled = !value || !stage?.voice?.robots.has(b.dataset.robot);
+  $('robot-language').disabled = !value; $('robot-mute').disabled = !value;
+  $('robot-replay').disabled = !value || !activeRobot;
 }
 function selectView(name) {
-  if (!ready || !stage?.view(name)) return;
+  if (!ready) return;
+  if (name === 'overview' && stage.floor !== 'campus') { stage.selectFloor('campus'); syncFloor(); }
+  if (!stage?.view(name)) return;
   markView(name); status(`${titles[name]} · Drag to explore`);
 }
 async function loadCampus() {
@@ -36,6 +54,7 @@ async function loadCampus() {
   try {
     if (!stage) {
       stage = new CollegeStage(canvas);
+      stage.onRobotCleared = clearRobotSelection;
       stage.onManualView = () => { if (ready) { markView(''); status('Custom view · Drag to explore'); } };
     }
     await stage.load((percent, bytes) => {
@@ -43,6 +62,9 @@ async function loadCampus() {
       else if (bytes) $('factory-loading-detail').textContent = `Loading model · ${(bytes / 1048576).toFixed(1)} MB received`;
     });
     if (stage.disposed) return;
+    stage.voice.onState = voiceStatus;
+    stage.voice.setLanguage($('robot-language').value);
+    stage.voice.muted = $('robot-mute').getAttribute('aria-pressed') === 'true';
     loading.hidden = true; setReady(true); markView('overview');
     $('campus-play').textContent = stage.playing ? 'Pause' : 'Play';
     for (const b of floorButtons) { b.disabled = b.dataset.floor !== 'campus' && !stage.floorGroups[b.dataset.floor]; b.setAttribute('aria-pressed', String(b.dataset.floor === 'campus')); }
@@ -56,6 +78,31 @@ async function loadCampus() {
     $('factory-retry').hidden = false; status('Model unavailable');
   } finally { loadingNow = false; }
 }
+for (const b of robotButtons) b.addEventListener('click', () => {
+  if (!ready || !stage.focusRobot(b.dataset.robot)) return;
+  activeRobot = b;
+  for (const other of robotButtons) other.setAttribute('aria-pressed', String(other === b));
+  syncFloor(); markView('');
+  $('robot-replay').disabled = false;
+  $('campus-play').textContent = stage.playing ? 'Pause' : 'Play';
+  voiceStatus(stage.voice.speak(b.dataset.robot));
+});
+$('robot-language').addEventListener('change', e => {
+  if (!ready) return;
+  stage.voice.setLanguage(e.target.value);
+  if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+});
+$('robot-replay').addEventListener('click', () => {
+  if (ready && activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+});
+$('robot-mute').addEventListener('click', () => {
+  if (!ready) return;
+  stage.voice.muted = !stage.voice.muted;
+  $('robot-mute').setAttribute('aria-pressed', String(stage.voice.muted));
+  $('robot-mute').textContent = stage.voice.muted ? 'Unmute' : 'Mute';
+  if (stage.voice.muted) { stage.voice.stop(); voiceStatus('Voice muted'); }
+  else if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+});
 for (const button of floorButtons) button.addEventListener('click', () => {
   if (!ready || !stage.selectFloor(button.dataset.floor)) return;
   for (const b of floorButtons) b.setAttribute('aria-pressed', String(b === button));

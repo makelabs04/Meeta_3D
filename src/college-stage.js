@@ -48,7 +48,7 @@ export class CollegeStage {
     this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
     this.controls.update();
     this.controls.addEventListener('change', () => this.requestRender());
-    this.controls.addEventListener('start', () => { this.onManualView?.(); this.requestRender(); });
+    this.controls.addEventListener('start', () => { this.followRobot = null; this.onManualView?.(); this.requestRender(); });
     // Balanced daylight: one main light, soft sky fill and modest back fill.
     // Neutral light colours preserve the GLB's original material hues.
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xa8a39a, 0.85));
@@ -117,7 +117,8 @@ export class CollegeStage {
     this.action = gltf.animations.length ? this.mixer.clipAction(gltf.animations[0]) : null;
     if (this.action) { this.action.setLoop(THREE.LoopRepeat, Infinity); this.action.play(); }
     this.playing = !!this.action; this.lastFrame = 0;
-    this.voice?.dispose(); this.voice = new CampusVoice(this.canvas, model, () => this.action?.time ?? 0, () => this.floor);
+    this.voice?.dispose(); this.voice = new CampusVoice(this.canvas, model);
+    this.followRobot = null; this.selectedRobot = null;
     this.view('overview');
   }
 
@@ -126,7 +127,7 @@ export class CollegeStage {
     if (this.siteRoot) {
       for (const obj of this.siteRoot.children) obj.visible = key === 'campus' || obj === this.floorGroups[key];
     }
-    this.floor = key; this.voice?.reset();
+    this.floor = key; this.clearRobot();
     this.model.updateMatrixWorld(true);
     this.bounds = key === 'campus' ? this.fullBounds.clone() : new THREE.Box3().setFromObject(this.floorGroups[key]);
     this.radius = key === 'campus' ? this.fullRadius : this.bounds.getBoundingSphere(new THREE.Sphere()).radius;
@@ -137,9 +138,56 @@ export class CollegeStage {
     return true;
   }
 
+  clearRobot() {
+    this.followRobot = null; this.selectedRobot = null;
+    this.voice?.reset(); this.onRobotCleared?.();
+  }
+
+  focusRobot(id) {
+    const robot = this.voice?.robots.get(id), cue = this.voice?.cues.get(id);
+    if (!robot || !cue) return false;
+    if (!this.selectFloor(cue.floor)) return false;
+    // Use the existing campus animation, beginning at this robot's guidance cue.
+    if (this.action) {
+      this.action.time = cue.start;
+      this.action.paused = false; this.playing = true; this.lastFrame = 0;
+      this.mixer.update(0);
+    }
+    this.model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(robot);
+    if (box.isEmpty()) return false;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    // The actual robot meshes face local +Z. Frame at human eye level.
+    const front = new THREE.Vector3(0.20, 0.10, 1).applyQuaternion(robot.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    const v = THREE.MathUtils.degToRad(this.camera.fov) / 2;
+    const h = Math.atan(Math.tan(v) * this.camera.aspect);
+    const distance = Math.max(size.y / (2 * Math.tan(v)), size.x / (2 * Math.tan(h))) * 1.65;
+    const damping = this.controls.enableDamping;
+    this.controls.enableDamping = false; this.controls.update();
+    this.controls.minDistance = Math.max(.008, size.y * .22);
+    this.controls.target.copy(center);
+    this.camera.position.copy(center).addScaledVector(front, distance);
+    this.controls.update(); this.controls.enableDamping = damping;
+    this.selectedRobot = id;
+    this.followRobot = { object: robot, last: robot.getWorldPosition(new THREE.Vector3()) };
+    this.activeView = 'robot';
+    this.requestRender();
+    return true;
+  }
+
+  updateRobotCamera() {
+    if (!this.followRobot) return;
+    const f = this.followRobot;
+    const current = f.object.getWorldPosition(new THREE.Vector3());
+    const delta = current.clone().sub(f.last);
+    this.camera.position.add(delta); this.controls.target.add(delta);
+    f.last.copy(current);
+  }
+
   play() { if (!this.action) return; this.action.paused = false; this.playing = true; this.lastFrame = 0; this.requestRender(); }
-  pause() { if (!this.action) return; this.action.paused = true; this.playing = false; this.voice?.reset(); this.lastFrame = 0; this.requestRender(); }
-  resetAnimation() { if (!this.action) return; this.action.time = 0; this.voice?.reset(); this.mixer.update(0); this.requestRender(); }
+  pause() { if (!this.action) return; this.action.paused = true; this.playing = false; this.voice?.stop(); this.lastFrame = 0; this.requestRender(); }
+  resetAnimation() { if (!this.action) return; this.action.time = 0; this.clearRobot(); this.mixer.update(0); this.requestRender(); }
   setSpeed(speed) { if (this.mixer) this.mixer.timeScale = speed; }
 
 
@@ -151,6 +199,7 @@ export class CollegeStage {
 
   view(name) {
     if (!this.model || !directions[name]) return false;
+    this.clearRobot();
     const center = this.bounds.getCenter(new THREE.Vector3());
     const dir = new THREE.Vector3(...directions[name]).normalize();
     // Clear pending orbit damping before snapping to a preset.
@@ -207,7 +256,7 @@ export class CollegeStage {
       this.frameId = 0;
       const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, .1) : 0;
       this.lastFrame = this.playing ? now : 0;
-      if (this.playing) { this.mixer?.update(dt); this.voice?.tick(); }
+      if (this.playing) { this.mixer?.update(dt); this.updateRobotCamera(); }
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
       if (this.playing) this.requestRender();
