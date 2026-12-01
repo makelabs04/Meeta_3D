@@ -1,3 +1,4 @@
+import { CampusVoice } from './college-voice.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -116,6 +117,7 @@ export class CollegeStage {
     this.action = gltf.animations.length ? this.mixer.clipAction(gltf.animations[0]) : null;
     if (this.action) { this.action.setLoop(THREE.LoopRepeat, Infinity); this.action.play(); }
     this.playing = !!this.action; this.lastFrame = 0;
+    this.voice?.dispose(); this.voice = new CampusVoice(this.canvas, model, () => this.action?.time ?? 0, () => this.floor);
     this.view('overview');
   }
 
@@ -124,7 +126,7 @@ export class CollegeStage {
     if (this.siteRoot) {
       for (const obj of this.siteRoot.children) obj.visible = key === 'campus' || obj === this.floorGroups[key];
     }
-    this.floor = key;
+    this.floor = key; this.voice?.reset();
     this.model.updateMatrixWorld(true);
     this.bounds = key === 'campus' ? this.fullBounds.clone() : new THREE.Box3().setFromObject(this.floorGroups[key]);
     this.radius = key === 'campus' ? this.fullRadius : this.bounds.getBoundingSphere(new THREE.Sphere()).radius;
@@ -136,8 +138,8 @@ export class CollegeStage {
   }
 
   play() { if (!this.action) return; this.action.paused = false; this.playing = true; this.lastFrame = 0; this.requestRender(); }
-  pause() { if (!this.action) return; this.action.paused = true; this.playing = false; this.lastFrame = 0; this.requestRender(); }
-  resetAnimation() { if (!this.action) return; this.action.time = 0; this.mixer.update(0); this.requestRender(); }
+  pause() { if (!this.action) return; this.action.paused = true; this.playing = false; this.voice?.reset(); this.lastFrame = 0; this.requestRender(); }
+  resetAnimation() { if (!this.action) return; this.action.time = 0; this.voice?.reset(); this.mixer.update(0); this.requestRender(); }
   setSpeed(speed) { if (this.mixer) this.mixer.timeScale = speed; }
 
 
@@ -205,7 +207,7 @@ export class CollegeStage {
       this.frameId = 0;
       const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, .1) : 0;
       this.lastFrame = this.playing ? now : 0;
-      if (this.playing) this.mixer?.update(dt);
+      if (this.playing) { this.mixer?.update(dt); this.voice?.tick(); }
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
       if (this.playing) this.requestRender();
@@ -225,7 +227,7 @@ export class CollegeStage {
   }
 
   dispose() {
-    this.disposed = true;
+    this.disposed = true; this.voice?.dispose();
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect(); this.controls.dispose(); this.mixer?.stopAllAction();
     if (this.model) this.releaseModel(this.model);
