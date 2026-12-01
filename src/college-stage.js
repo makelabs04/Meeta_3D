@@ -184,7 +184,7 @@ export class CollegeStage {
   // transition is animated; switching floors is a camera jump, not pathfinding.
   roomPoint(values) { return this.campusScene.localToWorld(new THREE.Vector3(...values)); }
   guideRoom(id, mode = 'approach') {
-    const room = this.rooms.find(r => r.id === id); if (!room) return false;
+    const room = this.rooms.find(r => r.id === id); if (!room || (room.kind==='place' && mode!=='approach')) return false;
     if (this.floor !== room.floor) { if (!this.selectFloor(room.floor)) return false; }
     else this.clearRobot();
     this.model.updateMatrixWorld(true);

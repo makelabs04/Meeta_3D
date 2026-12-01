@@ -34,7 +34,7 @@ function setReady(value) {
   for (const button of viewButtons) button.disabled = !value;
   for (const button of floorButtons) button.disabled = !value;
   for (const b of robotButtons) b.disabled = !value || !stage?.voice?.robots.has(b.dataset.robot);
-  $('robot-language').disabled = !value; $('robot-voice').disabled = !value; $('robot-mute').disabled = !value; $('campus-room').disabled=!value; $('room-guide').disabled=!value||!$('campus-room').value; $('room-enter').disabled=!value||!activeRoom; $('room-back').disabled=!value||!activeRoom;
+  $('robot-language').disabled = !value; $('robot-voice').disabled = !value; $('robot-mute').disabled = !value; $('campus-room').disabled=!value; $('room-guide').disabled=!value||!$('campus-room').value; $('room-enter').disabled=!value||!activeRoom||activeRoom.kind==='place'; $('room-back').disabled=!value||!activeRoom||activeRoom.kind==='place';
   $('robot-replay').disabled = !value || (!activeRobot && !lastRoomSpeech);
 }
 function selectView(name) {
@@ -67,7 +67,8 @@ async function loadCampus() {
     stage.voice.setLanguage($('robot-language').value);
     stage.voice.setPreference($('robot-voice').value);
     updateVoiceOptions();
-    $('campus-room').replaceChildren(new Option('Choose a destination',''), ...stage.rooms.map(r=>new Option(`${r.label} · ${r.floor==='first'?'First floor':r.floor==='second'?'Second floor':'Ground floor'}`,r.id)));
+    const dest=$('campus-room'); dest.replaceChildren(new Option('Choose a destination',''));
+    const groups=new Map(); for(const r of stage.rooms){const label=r.group||'Rooms';if(!groups.has(label)){const group=document.createElement('optgroup');group.label=label;groups.set(label,group);dest.append(group);}groups.get(label).append(new Option(r.label,r.id));}
     if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged=updateVoiceOptions;
     stage.voice.muted = $('robot-mute').getAttribute('aria-pressed') === 'true';
     loading.hidden = true; setReady(true); markView('overview');
@@ -107,17 +108,18 @@ $('robot-voice').addEventListener('change',e=>{
 const tamilRooms={'Auditorium':'கலையரங்கம்','Classroom 01':'வகுப்பறை ஒன்று','Digital Classroom':'டிஜிட்டல் வகுப்பறை','Computer Lab':'கணினி ஆய்வகம்','Physics Lab':'இயற்பியல் ஆய்வகம்','Chemistry Lab':'வேதியியல் ஆய்வகம்','Biotechnology Lab':'உயிரித் தொழில்நுட்ப ஆய்வகம்','Textile Design Lab':'ஆடை வடிவமைப்பு ஆய்வகம்','Geography Lab':'புவியியல் ஆய்வகம்','Microbiology Lab':'நுண்ணுயிரியல் ஆய்வகம்','Botany Lab':'தாவரவியல் ஆய்வகம்','Zoology Lab':'விலங்கியல் ஆய்வகம்','Nutrition Lab':'ஊட்டச்சத்து ஆய்வகம்'};
 function speakRoom(room,mode){
   lastRoomMode=mode;
+  if(room.kind==='place'){lastRoomSpeech=room[stage.voice.lang]||room['en-IN'];$('robot-replay').disabled=false;voiceStatus(stage.voice.say(lastRoomSpeech));return;}
   const ta=stage.voice.lang.startsWith('ta'), name=tamilRooms[room.label]||'மேல் தள வகுப்பறை';
   const floor=room.floor==='ground'?'ground floor':room.floor==='first'?'first floor':'second floor';
   const tf=room.floor==='ground'?'தரைத் தளம்':room.floor==='first'?'முதல் தளம்':'இரண்டாம் தளம்';
   lastRoomSpeech=ta?(mode==='enter'?`${name}க்கு வரவேற்கிறேன். தயவுசெய்து பாதையை திறந்த நிலையில் வைத்திருங்கள்.`:mode==='back'?'நீங்கள் நடைபாதைக்கு திரும்பிவிட்டீர்கள்.':`நான் மீட்டா. ${tf}, ${name} நுழைவாயில் இதோ. உள்ளே செல்லும் பொத்தானை அழுத்துங்கள்.`):(mode==='enter'?`Welcome to ${room.label}. Please keep the walkway clear.`:mode==='back'?'You are back at the doorway.':`I am MEETA. This is the entrance to ${room.label} on the ${floor}. Select Enter room to continue.`);
   $('robot-replay').disabled=false;voiceStatus(stage.voice.say(lastRoomSpeech));
 }
-$('campus-room').addEventListener('change',()=>{$('room-guide').disabled=!ready||!$('campus-room').value;});
+$('campus-room').addEventListener('change',()=>{$('room-guide').disabled=!ready||!$('campus-room').value;if(ready&&$('campus-room').value)goRoom('approach');});
 function goRoom(mode){
   if(!ready)return;const id=mode==='approach'?$('campus-room').value:activeRoom?.id;
   const r=stage.rooms.find(r=>r.id===id);if(!r||!stage.guideRoom(id,mode))return;
-  activeRoom=r; activeRobot=null; syncFloor();markView(''); $('room-enter').disabled=false;$('room-back').disabled=false; speakRoom(r,mode);
+  activeRoom=r; activeRobot=null; for(const b of robotButtons)b.setAttribute('aria-pressed','false'); syncFloor();markView(''); $('room-enter').disabled=r.kind==='place';$('room-back').disabled=r.kind==='place'; speakRoom(r,mode);
 }
 $('room-guide').addEventListener('click',()=>goRoom('approach'));
 $('room-enter').addEventListener('click',()=>goRoom('enter'));
