@@ -28,3 +28,4 @@ body.campus-expanded { overflow: hidden; }
 .campus-robot-bar button:disabled,.campus-robot-bar select:disabled{opacity:.5;cursor:default;}
 .campus-robot-audio{margin-left:auto;}
 @media(max-width:660px){.campus-robot-bar{gap:7px;padding:8px}.campus-robot-group{width:100%}.campus-robot-audio{margin-left:0}.campus-robot-label{min-width:98px}}
+.campus-navigation-bar{background:#fff;padding:8px 12px;gap:8px}.campus-navigation-bar select{max-width:100%;min-width:200px}.campus-navigation-bar button:not(:disabled):hover{border-color:#00adee;color:#0085b8}.campus-robot-audio select{max-width:220px}

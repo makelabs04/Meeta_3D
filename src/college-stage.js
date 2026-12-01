@@ -48,7 +48,7 @@ export class CollegeStage {
     this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
     this.controls.update();
     this.controls.addEventListener('change', () => this.requestRender());
-    this.controls.addEventListener('start', () => { this.followRobot = null; this.onManualView?.(); this.requestRender(); });
+    this.controls.addEventListener('start', () => { this.followRobot = null; this.roomMotion = null; this.onManualView?.(); this.requestRender(); });
     // Balanced daylight: one main light, soft sky fill and modest back fill.
     // Neutral light colours preserve the GLB's original material hues.
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xa8a39a, 0.85));
@@ -108,6 +108,7 @@ export class CollegeStage {
     this.camera.updateProjectionMatrix();
     this.fullBounds = this.bounds.clone(); this.fullRadius = this.radius;
     this.campusScene = model;
+    this.rooms = []; model.traverse(o => { if (o.userData?.campusNavigation?.rooms) this.rooms = o.userData.campusNavigation.rooms; });
     const clean = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
     this.floorGroups = {};
     const names = { ground: 'interiorgroundfloor', first: 'interiorfirstfloor', second: 'interiorsecondfloor' };
@@ -139,7 +140,7 @@ export class CollegeStage {
   }
 
   clearRobot() {
-    this.followRobot = null; this.selectedRobot = null;
+    this.followRobot = null; this.selectedRobot = null; this.roomMotion = null;
     this.voice?.reset(); this.onRobotCleared?.();
   }
 
@@ -167,13 +168,41 @@ export class CollegeStage {
     this.controls.enableDamping = false; this.controls.update();
     this.controls.minDistance = Math.max(.008, size.y * .22);
     this.controls.target.copy(center);
-    this.camera.position.copy(center).addScaledVector(front, distance);
+    if (Array.isArray(cue.cameraOffset)) {
+      const off = new THREE.Vector3(...cue.cameraOffset).multiplyScalar(this.model.scale.x);
+      this.camera.position.copy(center).add(off);
+    } else this.camera.position.copy(center).addScaledVector(front, distance);
     this.controls.update(); this.controls.enableDamping = damping;
     this.selectedRobot = id;
     this.followRobot = { object: robot, last: robot.getWorldPosition(new THREE.Vector3()) };
     this.activeView = 'robot';
     this.requestRender();
     return true;
+  }
+
+  // Room waypoints are defined in model coordinates. Only the short doorway
+  // transition is animated; switching floors is a camera jump, not pathfinding.
+  roomPoint(values) { return this.campusScene.localToWorld(new THREE.Vector3(...values)); }
+  guideRoom(id, mode = 'approach') {
+    const room = this.rooms.find(r => r.id === id); if (!room) return false;
+    if (this.floor !== room.floor) { if (!this.selectFloor(room.floor)) return false; }
+    else this.clearRobot();
+    this.model.updateMatrixWorld(true);
+    const a = this.roomPoint(room.approach), b = this.roomPoint(room.inside), target = this.roomPoint(room.look);
+    const start = mode === 'back' ? b : a, end = mode === 'enter' ? b : a;
+    this.controls.minDistance = .005; this.controls.maxDistance = this.fullRadius * 25;
+    this.controls.target.copy(target); this.camera.position.copy(start);
+    const damping=this.controls.enableDamping; this.controls.enableDamping=false; this.controls.update(); this.controls.enableDamping=damping;
+    this.activeView = 'room';
+    this.roomMotion = mode === 'approach' ? null : {start,end,target,at:null};
+    this.requestRender(); return true;
+  }
+  updateRoomCamera(now) {
+    const m=this.roomMotion; if(!m)return;
+    if(m.at===null)m.at=now;
+    const t=Math.min(1,(now-m.at)/950), ease=t*t*(3-2*t);
+    this.camera.position.lerpVectors(m.start,m.end,ease); this.controls.target.copy(m.target);
+    if(t>=1)this.roomMotion=null;
   }
 
   updateRobotCamera() {
@@ -234,7 +263,7 @@ export class CollegeStage {
     this.renderer.setSize(w, h, false);
     // On a narrower viewport retain the current angle and zoom, but allow the
     // previously fitted campus to remain fully visible.
-    if (this.model && this.camera.aspect !== oldAspect) {
+    if (this.model && this.camera.aspect !== oldAspect && !['robot','room'].includes(this.activeView)) {
       const offset = this.camera.position.clone().sub(this.controls.target);
       const newFit = this.fitDistance();
       this.controls.maxDistance = Math.max(this.radius * 25, newFit * 2);
@@ -257,9 +286,10 @@ export class CollegeStage {
       const dt = this.lastFrame ? Math.min((now - this.lastFrame) / 1000, .1) : 0;
       this.lastFrame = this.playing ? now : 0;
       if (this.playing) { this.mixer?.update(dt); this.updateRobotCamera(); }
+      this.updateRoomCamera(now);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
-      if (this.playing) this.requestRender();
+      if (this.playing || this.roomMotion) this.requestRender();
     });
   }
 

@@ -6,7 +6,7 @@ const loading = $('factory-loading');
 const viewer = $('workspace-viewer');
 const viewButtons = [...document.querySelectorAll('[data-view]')];
 const robotButtons = [...document.querySelectorAll('[data-robot]')];
-let activeRobot = null;
+let activeRobot = null, activeRoom = null, lastRoomSpeech = null, lastRoomMode='approach';
 const floorButtons = [...document.querySelectorAll('[data-floor]')];
 const controlIds = ['campus-play','campus-restart','campus-speed','zoom-in', 'zoom-out', 'view-front', 'view-top', 'view-bottom', 'fit'];
 const titles = { overview: 'Campus overview', front: 'Front view', rear: 'Rear view', left: 'Left view', right: 'Right view', top: 'Top view', bottom: 'Bottom view' };
@@ -23,7 +23,7 @@ function clearRobotSelection() {
   $('robot-replay').disabled = true;
 }
 function voiceStatus(message) {
-  if (activeRobot) status(`${activeRobot.textContent} · ${message}`);
+  if (activeRobot) status(`${activeRobot.textContent} · ${message}`); else if(activeRoom) status(`${activeRoom.label} · ${message}`);
 }
 function syncFloor() {
   for (const b of floorButtons) b.setAttribute('aria-pressed', String(b.dataset.floor === stage.floor));
@@ -34,11 +34,12 @@ function setReady(value) {
   for (const button of viewButtons) button.disabled = !value;
   for (const button of floorButtons) button.disabled = !value;
   for (const b of robotButtons) b.disabled = !value || !stage?.voice?.robots.has(b.dataset.robot);
-  $('robot-language').disabled = !value; $('robot-mute').disabled = !value;
-  $('robot-replay').disabled = !value || !activeRobot;
+  $('robot-language').disabled = !value; $('robot-voice').disabled = !value; $('robot-mute').disabled = !value; $('campus-room').disabled=!value; $('room-guide').disabled=!value||!$('campus-room').value; $('room-enter').disabled=!value||!activeRoom; $('room-back').disabled=!value||!activeRoom;
+  $('robot-replay').disabled = !value || (!activeRobot && !lastRoomSpeech);
 }
 function selectView(name) {
   if (!ready) return;
+  activeRoom=null; lastRoomSpeech=null; $('room-enter').disabled=true; $('room-back').disabled=true; stage.roomMotion=null;
   if (name === 'overview' && stage.floor !== 'campus') { stage.selectFloor('campus'); syncFloor(); }
   if (!stage?.view(name)) return;
   markView(name); status(`${titles[name]} · Drag to explore`);
@@ -64,6 +65,10 @@ async function loadCampus() {
     if (stage.disposed) return;
     stage.voice.onState = voiceStatus;
     stage.voice.setLanguage($('robot-language').value);
+    stage.voice.setPreference($('robot-voice').value);
+    updateVoiceOptions();
+    $('campus-room').replaceChildren(new Option('Choose a destination',''), ...stage.rooms.map(r=>new Option(`${r.label} · ${r.floor==='first'?'First floor':r.floor==='second'?'Second floor':'Ground floor'}`,r.id)));
+    if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged=updateVoiceOptions;
     stage.voice.muted = $('robot-mute').getAttribute('aria-pressed') === 'true';
     loading.hidden = true; setReady(true); markView('overview');
     $('campus-play').textContent = stage.playing ? 'Pause' : 'Play';
@@ -80,20 +85,50 @@ async function loadCampus() {
 }
 for (const b of robotButtons) b.addEventListener('click', () => {
   if (!ready || !stage.focusRobot(b.dataset.robot)) return;
-  activeRobot = b;
+  activeRoom=null; lastRoomSpeech=null; activeRobot = b;
+  $('room-enter').disabled=true; $('room-back').disabled=true;
   for (const other of robotButtons) other.setAttribute('aria-pressed', String(other === b));
   syncFloor(); markView('');
   $('robot-replay').disabled = false;
   $('campus-play').textContent = stage.playing ? 'Pause' : 'Play';
   voiceStatus(stage.voice.speak(b.dataset.robot));
 });
+function updateVoiceOptions() {
+  const select=$('robot-voice'), previous=select.value;
+  select.replaceChildren(new Option('Female (preferred)','female'),new Option('Male (preferred)','male'));
+  for(const v of stage?.voice?.voices()||[])select.add(new Option(v.name+' · '+v.lang,'voice:'+v.voiceURI));
+  select.value=[...select.options].some(o=>o.value===previous)?previous:'female';
+  stage?.voice?.setPreference(select.value);
+}
+$('robot-voice').addEventListener('change',e=>{
+  if(!ready)return;stage.voice.setPreference(e.target.value);
+  if(activeRobot)voiceStatus(stage.voice.speak(activeRobot.dataset.robot));else if(lastRoomSpeech)voiceStatus(stage.voice.say(lastRoomSpeech));
+});
+const tamilRooms={'Auditorium':'கலையரங்கம்','Classroom 01':'வகுப்பறை ஒன்று','Digital Classroom':'டிஜிட்டல் வகுப்பறை','Computer Lab':'கணினி ஆய்வகம்','Physics Lab':'இயற்பியல் ஆய்வகம்','Chemistry Lab':'வேதியியல் ஆய்வகம்','Biotechnology Lab':'உயிரித் தொழில்நுட்ப ஆய்வகம்','Textile Design Lab':'ஆடை வடிவமைப்பு ஆய்வகம்','Geography Lab':'புவியியல் ஆய்வகம்','Microbiology Lab':'நுண்ணுயிரியல் ஆய்வகம்','Botany Lab':'தாவரவியல் ஆய்வகம்','Zoology Lab':'விலங்கியல் ஆய்வகம்','Nutrition Lab':'ஊட்டச்சத்து ஆய்வகம்'};
+function speakRoom(room,mode){
+  lastRoomMode=mode;
+  const ta=stage.voice.lang.startsWith('ta'), name=tamilRooms[room.label]||'மேல் தள வகுப்பறை';
+  const floor=room.floor==='ground'?'ground floor':room.floor==='first'?'first floor':'second floor';
+  const tf=room.floor==='ground'?'தரைத் தளம்':room.floor==='first'?'முதல் தளம்':'இரண்டாம் தளம்';
+  lastRoomSpeech=ta?(mode==='enter'?`${name}க்கு வரவேற்கிறேன். தயவுசெய்து பாதையை திறந்த நிலையில் வைத்திருங்கள்.`:mode==='back'?'நீங்கள் நடைபாதைக்கு திரும்பிவிட்டீர்கள்.':`நான் மீட்டா. ${tf}, ${name} நுழைவாயில் இதோ. உள்ளே செல்லும் பொத்தானை அழுத்துங்கள்.`):(mode==='enter'?`Welcome to ${room.label}. Please keep the walkway clear.`:mode==='back'?'You are back at the doorway.':`I am MEETA. This is the entrance to ${room.label} on the ${floor}. Select Enter room to continue.`);
+  $('robot-replay').disabled=false;voiceStatus(stage.voice.say(lastRoomSpeech));
+}
+$('campus-room').addEventListener('change',()=>{$('room-guide').disabled=!ready||!$('campus-room').value;});
+function goRoom(mode){
+  if(!ready)return;const id=mode==='approach'?$('campus-room').value:activeRoom?.id;
+  const r=stage.rooms.find(r=>r.id===id);if(!r||!stage.guideRoom(id,mode))return;
+  activeRoom=r; activeRobot=null; syncFloor();markView(''); $('room-enter').disabled=false;$('room-back').disabled=false; speakRoom(r,mode);
+}
+$('room-guide').addEventListener('click',()=>goRoom('approach'));
+$('room-enter').addEventListener('click',()=>goRoom('enter'));
+$('room-back').addEventListener('click',()=>goRoom('back'));
 $('robot-language').addEventListener('change', e => {
   if (!ready) return;
-  stage.voice.setLanguage(e.target.value);
-  if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+  stage.voice.setLanguage(e.target.value); updateVoiceOptions();
+  if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot)); else if(activeRoom) speakRoom(activeRoom,lastRoomMode);
 });
 $('robot-replay').addEventListener('click', () => {
-  if (ready && activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+  if(ready && activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot)); else if(ready&&lastRoomSpeech) voiceStatus(stage.voice.say(lastRoomSpeech));
 });
 $('robot-mute').addEventListener('click', () => {
   if (!ready) return;
@@ -101,10 +136,11 @@ $('robot-mute').addEventListener('click', () => {
   $('robot-mute').setAttribute('aria-pressed', String(stage.voice.muted));
   $('robot-mute').textContent = stage.voice.muted ? 'Unmute' : 'Mute';
   if (stage.voice.muted) { stage.voice.stop(); voiceStatus('Voice muted'); }
-  else if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot));
+  else if (activeRobot) voiceStatus(stage.voice.speak(activeRobot.dataset.robot)); else if(lastRoomSpeech) voiceStatus(stage.voice.say(lastRoomSpeech));
 });
 for (const button of floorButtons) button.addEventListener('click', () => {
   if (!ready || !stage.selectFloor(button.dataset.floor)) return;
+  activeRoom=null; lastRoomSpeech=null; $('room-enter').disabled=true; $('room-back').disabled=true;
   for (const b of floorButtons) b.setAttribute('aria-pressed', String(b === button));
   markView(button.dataset.floor === 'campus' ? 'overview' : 'top');
   status(`${button.textContent} · Drag to explore`);
