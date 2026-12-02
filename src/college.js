@@ -49,8 +49,9 @@ async function loadCampus() {
   loadingNow = true; setReady(false);
   loading.hidden = false;
   $('factory-retry').hidden = true;
-  $('factory-loading-title').textContent = 'Loading college campus…';
-  $('factory-loading-detail').textContent = 'Preparing 3D environment';
+  $('factory-loading-title').textContent = 'Loading campus model…';
+  $('factory-loading-detail').textContent = '';
+  $('factory-loading-detail').hidden = true;
   status('Loading campus scene…');
   try {
     if (!stage) {
@@ -58,10 +59,7 @@ async function loadCampus() {
       stage.onRobotCleared = clearRobotSelection;
       stage.onManualView = () => { if (ready) { markView(''); status('Custom view · Drag to explore'); } };
     }
-    await stage.load((percent, bytes) => {
-      if (percent !== null) $('factory-loading-detail').textContent = `Loading model · ${percent}%`;
-      else if (bytes) $('factory-loading-detail').textContent = `Loading model · ${(bytes / 1048576).toFixed(1)} MB received`;
-    });
+    await stage.load();
     if (stage.disposed) return;
     stage.voice.onState = voiceStatus;
     stage.voice.setLanguage($('robot-language').value);
@@ -78,6 +76,7 @@ async function loadCampus() {
   } catch (error) {
     console.error('College campus could not load:', error);
     $('factory-loading-title').textContent = 'Unable to open college model';
+    $('factory-loading-detail').hidden = false;
     $('factory-loading-detail').textContent = stage
       ? `Check models/${MODEL_FILE} and ensure it is a valid, uncompressed GLB, then try again.`
       : 'WebGL could not start. Enable hardware acceleration or try another browser.';
