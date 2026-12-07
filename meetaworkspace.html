@@ -4,10 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Explore the MAKE Labs MEETA smart factory in 3D. View inspection, rework and packing robots and play factory animations.">
+  <meta name="description" content="Explore MEETA in three interactive 3D environments: smart factory, college campus and retail shops.">
   <link rel="icon" type="image/png" href="./assets/logo.png">
   <title>MEETA Workspace · MAKE Labs</title>
   <link rel="stylesheet" href="./src/workspace.css">
+  <style>
+    /* Page-level tabs: the original 3D viewer styles remain untouched. */
+    .meeta-workspace-tabs {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 6px;
+      padding: 5px;
+      margin: 0 0 18px;
+      border: 1px solid #dce5eb;
+      border-radius: 12px;
+      background: #fff;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .meeta-workspace-tab {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #334155;
+      font: inherit;
+      font-weight: 500;
+      line-height: 1.35;
+      text-align: center;
+      cursor: pointer;
+    }
+    .meeta-workspace-tab:hover { background: #edf8fd; }
+    .meeta-workspace-tab[aria-selected="true"] {
+      background: #00adee;
+      color: #fff;
+    }
+    .meeta-workspace-tab:focus-visible {
+      outline: 2px solid #007ba8;
+      outline-offset: 2px;
+    }
+    /* display: contents preserves the original factory layout and element IDs. */
+    #meeta-panel-factory:not([hidden]) { display: contents; }
+    .meeta-workspace-panel[hidden] { display: none !important; }
+    .meeta-embedded-panel {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+    }
+    .meeta-workspace-frame {
+      display: block;
+      width: 100%;
+      height: calc(100vh - 150px);
+      height: calc(100dvh - 150px);
+      min-height: 520px;
+      border: 0;
+      border-radius: 10px;
+      background: #fff;
+    }
+    @media (max-width: 600px) {
+      .meeta-workspace-tabs { gap: 3px; margin-bottom: 12px; }
+      .meeta-workspace-tab { padding: 9px 4px; font-size: 13px; }
+      .meeta-workspace-frame { min-height: 480px; }
+    }
+  </style>
 </head>
 <body>
   <div class="workspace-page">
@@ -23,6 +85,13 @@
     </header>
 
     <main class="workspace-main">
+      <div class="meeta-workspace-tabs" role="tablist" aria-label="MEETA application environments">
+        <button class="meeta-workspace-tab" id="meeta-tab-factory" role="tab" type="button" aria-controls="meeta-panel-factory" aria-selected="true" tabindex="0">Factory</button>
+        <button class="meeta-workspace-tab" id="meeta-tab-college" role="tab" type="button" aria-controls="meeta-panel-college" aria-selected="false" tabindex="-1">College</button>
+        <button class="meeta-workspace-tab" id="meeta-tab-shop" role="tab" type="button" aria-controls="meeta-panel-shop" aria-selected="false" tabindex="-1">Shop</button>
+      </div>
+
+      <div class="meeta-workspace-panel" id="meeta-panel-factory" role="tabpanel" aria-labelledby="meeta-tab-factory">
       <div class="workspace-heading">
         <div class="workspace-heading-text">
           <p class="workspace-eyebrow"><span></span> MAKE Labs · Smart manufacturing</p>
@@ -74,9 +143,19 @@
         </div>
       </section>
       <footer class="workspace-footer"><span>MAKE Labs Research and Development</span><span>MEETA Smart Factory · Interactive 3D workspace</span></footer>
+      </div>
+
+      <!-- Each viewer has its own document, JavaScript and WebGL canvas.
+           Load once on first selection; retain the viewer when switching tabs. -->
+      <div class="meeta-workspace-panel meeta-embedded-panel" id="meeta-panel-college" role="tabpanel" aria-labelledby="meeta-tab-college" hidden>
+        <iframe class="meeta-workspace-frame" id="meeta-college-frame" title="MEETA College 3D Campus Explorer" data-src="./college.html" allow="fullscreen; autoplay" allowfullscreen></iframe>
+      </div>
+      <div class="meeta-workspace-panel meeta-embedded-panel" id="meeta-panel-shop" role="tabpanel" aria-labelledby="meeta-tab-shop" hidden>
+        <iframe class="meeta-workspace-frame" id="meeta-shop-frame" title="MEETA Smart Retail Explorer" data-src="./meetashop.html" allow="fullscreen; autoplay" allowfullscreen></iframe>
+      </div>
     </main>
   </div>
-  <noscript>Enable JavaScript to explore the MEETA Smart Factory.</noscript>
+  <noscript>Enable JavaScript to explore the MEETA 3D environments.</noscript>
   <script type="importmap">
   {
     "imports": {
@@ -86,5 +165,81 @@
   }
   </script>
   <script type="module" src="./src/workspace.js"></script>
+  <script>
+    (() => {
+      const tablist = document.querySelector('.meeta-workspace-tabs');
+      const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+      const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+      const frames = Array.from(document.querySelectorAll('.meeta-workspace-frame'));
+      let active = 0;
+
+      function refreshViewer(panel) {
+        // A previously hidden canvas may need to recalculate its dimensions.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (panel.hidden) return;
+          const frame = panel.querySelector('iframe');
+          if (frame) {
+            try {
+              const child = frame.contentWindow;
+              child.dispatchEvent(new child.Event('resize'));
+            } catch (_) { /* Cross-origin frames manage their own layout. */ }
+          } else {
+            window.dispatchEvent(new Event('resize'));
+          }
+        }));
+      }
+
+      frames.forEach(frame => {
+        frame.addEventListener('load', () => {
+          if (!frame.hasAttribute('src')) return;
+          try {
+            // Suppress only the duplicate site header in the embedded view.
+            // The standalone HTML files, controls and scripts are unchanged.
+            const doc = frame.contentDocument;
+            if (doc && doc.head && !doc.getElementById('meeta-embedded-header-style')) {
+              const style = doc.createElement('style');
+              style.id = 'meeta-embedded-header-style';
+              style.textContent = '.workspace-page > .workspace-header { display: none !important; }';
+              doc.head.appendChild(style);
+            }
+          } catch (_) { /* Keep the full original page if access is restricted. */ }
+          refreshViewer(frame.closest('[role="tabpanel"]'));
+        });
+      });
+
+      function selectTab(index, focus = false) {
+        active = index;
+        tabs.forEach((tab, i) => {
+          const selected = i === index;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          panels[i].hidden = !selected;
+        });
+        const panel = panels[index];
+        const frame = panel.querySelector('iframe');
+        if (frame && !frame.hasAttribute('src')) {
+          frame.src = frame.dataset.src;
+        }
+        if (focus) tabs[index].focus();
+        refreshViewer(panel);
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => selectTab(index));
+        tab.addEventListener('keydown', event => {
+          let next;
+          switch (event.key) {
+            case 'ArrowRight': next = (active + 1) % tabs.length; break;
+            case 'ArrowLeft': next = (active - 1 + tabs.length) % tabs.length; break;
+            case 'Home': next = 0; break;
+            case 'End': next = tabs.length - 1; break;
+            default: return;
+          }
+          event.preventDefault();
+          selectTab(next, true);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
