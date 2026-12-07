@@ -9,6 +9,17 @@
   <title>MEETA Workspace · MAKE Labs</title>
   <link rel="stylesheet" href="./src/workspace.css">
   <style>
+    /* Hide scrollbar tracks without disabling wheel, touch or keyboard scrolling. */
+    html, body, * {
+      scrollbar-width: none !important;
+      -ms-overflow-style: none;
+    }
+    *::-webkit-scrollbar {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
     /* Page-level tabs: the original 3D viewer styles remain untouched. */
     .meeta-workspace-tabs {
       display: flex;
@@ -193,13 +204,24 @@
         frame.addEventListener('load', () => {
           if (!frame.hasAttribute('src')) return;
           try {
-            // Suppress only the duplicate site header in the embedded view.
+            // Hide the duplicate header and scrollbar tracks in the embedded view.
             // The standalone HTML files, controls and scripts are unchanged.
             const doc = frame.contentDocument;
             if (doc && doc.head && !doc.getElementById('meeta-embedded-header-style')) {
               const style = doc.createElement('style');
               style.id = 'meeta-embedded-header-style';
-              style.textContent = '.workspace-page > .workspace-header { display: none !important; }';
+              style.textContent = `
+                .workspace-page > .workspace-header { display: none !important; }
+                html, body, * {
+                  scrollbar-width: none !important;
+                  -ms-overflow-style: none;
+                }
+                *::-webkit-scrollbar {
+                  display: none !important;
+                  width: 0 !important;
+                  height: 0 !important;
+                }
+              `;
               doc.head.appendChild(style);
             }
           } catch (_) { /* Keep the full original page if access is restricted. */ }
