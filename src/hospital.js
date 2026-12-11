@@ -43,6 +43,33 @@ const messages={
  en:{welcome:'Hello, I am MEETA. Welcome to the hospital. I can help you find reception, consultation rooms and other services. Please ask hospital staff for medical advice or urgent assistance.',wheelchair:'I am MEETA. I can help visitors find patient transport and wheelchair assistance. Please ask trained hospital staff to help move patients safely.',operation:'This is a demonstration of MEETA supporting the operation team with guidance and supply coordination. All surgical procedures and instrument handling must be supervised by qualified clinical staff.',scan:'This is the scan service demonstration. MEETA can guide patients to the diagnostic service and help explain the next administrative steps. Scan results must be reviewed and communicated by qualified medical professionals.'},
  ta:{welcome:'வணக்கம், நான் மீட்டா. மருத்துவமனைக்கு வரவேற்கிறேன். வரவேற்பு பகுதி மற்றும் மருத்துவ ஆலோசனை அறைகளுக்குச் செல்ல வழிகாட்டுகிறேன். மருத்துவ உதவிக்கு மருத்துவமனை பணியாளர்களை அணுகுங்கள்.',wheelchair:'நோயாளிகளுக்கு சக்கர நாற்காலி உதவி கிடைக்கும் இடத்தை நான் வழிகாட்டுகிறேன். நோயாளிகளைப் பாதுகாப்பாக நகர்த்த பயிற்சி பெற்ற பணியாளர்களின் உதவியைப் பெறுங்கள்.',operation:'இது அறுவை சிகிச்சைக் குழுவிற்கு வழிகாட்டுதல் மற்றும் பொருட்கள் ஒருங்கிணைப்பு செய்யும் மீட்டாவின் விளக்கக் காட்சி. அனைத்து மருத்துவச் செயல்முறைகளும் தகுதி பெற்ற மருத்துவப் பணியாளர்களின் மேற்பார்வையில் நடைபெற வேண்டும்.',scan:'இது ஸ்கேன் சேவையின் விளக்கக் காட்சி. பரிசோதனைப் பகுதிக்குச் செல்ல நான் வழிகாட்டுகிறேன். பரிசோதனை முடிவுகளைத் தகுதி பெற்ற மருத்துவ நிபுணர்கள் மதிப்பிட்டு தெரிவிக்க வேண்டும்.'}
 };
+// Location-specific sample visitor / MEETA conversations. No live patient records.
+const conversations={
+ en:{
+ welcome:['Where is the registration counter?','Welcome. Please enter through the main entrance. Reception is on your right, off the main corridor.'],
+ parking:['Where can I park my vehicle?','Please use the marked parking bays. Accessible parking is on the right. Keep the drop-off and emergency access clear.'],
+ wheelchair:['Can you help me with a wheelchair?','Yes. I will guide you to wheelchair assistance. A trained attendant will help you transfer and move safely.'],
+ reception:['I am visiting a patient. Can you tell me where to go?','Please give the reception staff the patient reference and confirm visiting permission. I can guide you to the appropriate ward after staff verification.'],
+ doctor:['Where can I meet the doctor?','The consultation OPD is across the central corridor. Please register first and wait for your appointment number.'],
+ operation:['MEETA, can you help prepare the instruments?','The demonstration instrument trolley is ready. Please verify the sterile packs. The surgical team remains responsible for instrument handling and procedures.'],
+ scan:['Is my scan result ready?','The demonstration scan has been completed. The sample result is marked for clinician review. Your actual report must be released by the radiology team.'],
+ ward:['Where is the patient ward?','The ward is on the far right side of the central corridor. Please confirm the bed number with the ward staff.'],
+ pharmacy:['Where can I collect my medicines?','The pharmacy is on the left side of the entrance corridor. Please show your prescription to the pharmacist.'],
+ lab:['Where should I give my blood sample?','Please visit the laboratory and show your test request. Laboratory staff will collect the sample and explain the collection process.'],
+ emergency:['Where is the emergency room?','The emergency room is on the right wing. Please contact emergency staff immediately if medical help is urgent.']},
+ ta:{
+ welcome:['பதிவு செய்யும் இடம் எங்கே?','வணக்கம். பிரதான நுழைவாயில் வழியாக உள்ளே வாருங்கள். வரவேற்பு அறை வலதுபுறம் உள்ளது.'],
+ parking:['வாகனத்தை எங்கே நிறுத்த வேண்டும்?','குறிக்கப்பட்ட வாகன நிறுத்த இடங்களைப் பயன்படுத்துங்கள். அவசரப் பாதையைத் திறந்துவையுங்கள்.'],
+ wheelchair:['சக்கர நாற்காலி உதவி கிடைக்குமா?','நிச்சயமாக. பயிற்சி பெற்ற மருத்துவமனை பணியாளர் பாதுகாப்பாக உதவுவார்.'],
+ reception:['நோயாளியைப் பார்க்க எங்கே செல்ல வேண்டும்?','வரவேற்புப் பணியாளரிடம் நோயாளியின் விவரத்தைக் கூறி அனுமதி பெற்ற பிறகு வார்டுக்குச் செல்லுங்கள்.'],
+ doctor:['மருத்துவரை எங்கே சந்திக்கலாம்?','மைய நடைபாதைக்கு எதிரே ஆலோசனை அறை உள்ளது. முதலில் பதிவு செய்யுங்கள்.'],
+ operation:['மீட்டா, கருவிகளைத் தயார் செய்ய முடியுமா?','இது விளக்கக் காட்சி. கருவிகளை மருத்துவக் குழு சரிபார்த்து பயன்படுத்த வேண்டும்.'],
+ scan:['எனது ஸ்கேன் முடிவு தயாரா?','விளக்கக் காட்சியின் ஸ்கேன் முடிந்தது. உண்மையான பரிசோதனை முடிவை மருத்துவ நிபுணர் வழங்க வேண்டும்.'],
+ ward:['நோயாளி வார்டு எங்கே?','மைய நடைபாதையின் வலது கடைசியில் உள்ளது. படுக்கை எண்ணை பணியாளரிடம் உறுதி செய்யுங்கள்.'],
+ pharmacy:['மருந்து எங்கே வாங்கலாம்?','இடதுபுறத்தில் மருந்தகம் உள்ளது. மருந்துச் சீட்டைக் காட்டுங்கள்.'],
+ lab:['பரிசோதனை மாதிரி எங்கே கொடுக்க வேண்டும்?','ஆய்வகத்திற்குச் சென்று பரிசோதனைச் சீட்டைக் காட்டுங்கள்.'],
+ emergency:['அவசர சிகிச்சை அறை எங்கே?','வலது பகுதியில் உள்ளது. உடனடியாக மருத்துவப் பணியாளரை அணுகுங்கள்.']}
+};
 const keys=['welcome','wheelchair','operation','scan'],synth=window.speechSynthesis;
 const voiceSupported=!!synth&&typeof window.SpeechSynthesisUtterance==='function';
 const voiceStatus=text=>{$('voice-status').textContent=text;};
@@ -52,7 +79,17 @@ for(const [control,text] of [[language,'Language'],[voice,'Voice']]){const label
 let voices=[],utterance=null,token=0;
 function refreshVoices(){const old=voice.value;voices=voiceSupported?synth.getVoices().filter(v=>v.lang.toLowerCase().split(/[-_]/)[0]===language.value):[];voices.sort((a,b)=>Number(/natural|neural|google|female/i.test(b.name))-Number(/natural|neural|google|female/i.test(a.name)));voice.replaceChildren(new Option(voices.length?'Auto (recommended)':language.value==='ta'?'No Tamil voice found':'Browser default','auto'));for(const v of voices)voice.add(new Option(`${v.name} (${v.lang})`,v.voiceURI));if([...voice.options].some(o=>o.value===old))voice.value=old;voice.disabled=!voices.length;}
 function stopVoice(){token++;if(voiceSupported)synth.cancel();utterance=null;for(const key of keys)$(`voice-${key}`).setAttribute('aria-pressed','false');voiceStatus(voiceSupported?'Voice ready · Select a hospital service announcement.':'Speech unavailable in this browser.');}
-function announce(key){stopVoice();if(!voiceSupported)return;refreshVoices();if(language.value==='ta'&&!voices.length){voiceStatus('Tamil voice not found · Install or enable a Tamil speech voice.');return;}const current=token;const u=new SpeechSynthesisUtterance(messages[language.value][key]);const selected=voices.find(v=>v.voiceURI===voice.value)||voices[0];if(selected)u.voice=selected;u.lang=selected?.lang||(language.value==='ta'?'ta-IN':'en-IN');u.rate=.92;utterance=u;$(`voice-${key}`).setAttribute('aria-pressed','true');voiceStatus('MEETA · Preparing announcement…');u.onstart=()=>{if(current===token)voiceStatus('MEETA · '+$(`voice-${key}`).textContent);};u.onend=()=>{if(current===token){stopVoice();voiceStatus('Announcement completed.');}};u.onerror=e=>{if(current===token){stopVoice();voiceStatus(`Voice unavailable (${e.error||'speech error'}) · Try another voice.`);}};try{synth.speak(u);}catch{stopVoice();voiceStatus('Unable to start speech.');}}
+function announce(key){
+ stopVoice();if(!voiceSupported)return;refreshVoices();if(language.value==='ta'&&!voices.length){voiceStatus('Tamil voice not found · Install or enable a Tamil speech voice.');return;}
+ const current=token, selected=voices.find(v=>v.voiceURI===voice.value)||voices[0],lines=conversations[language.value][key]||conversations[language.value].welcome;
+ const button=$(`voice-${key}`);button?.setAttribute('aria-pressed','true');
+ function speakLine(i){if(current!==token)return;const u=new SpeechSynthesisUtterance(lines[i]);if(selected)u.voice=selected;u.lang=selected?.lang||(language.value==='ta'?'ta-IN':'en-IN');u.rate=i===0?1:.91;u.pitch=i===0?.87:1.12;utterance=u;
+  u.onstart=()=>{if(current===token)voiceStatus((i===0?'Visitor / staff: ':'MEETA: ')+lines[i]);};
+  u.onend=()=>{if(current!==token)return;if(i+1<lines.length){speakLine(i+1);}else{utterance=null;button?.setAttribute('aria-pressed','false');voiceStatus('MEETA: '+lines[i]);}};
+  u.onerror=e=>{if(current===token){stopVoice();voiceStatus(`Voice unavailable (${e.error||'speech error'}) · Try another voice.`);}};try{synth.speak(u);}catch{stopVoice();voiceStatus('Unable to start speech.');}
+ }
+ voiceStatus('Preparing dialogue…');speakLine(0);
+}
 $('voice-selected').addEventListener('click',()=>{const v=$('scene-focus').value;if(v!==''&&ready){const key=stage.targets[Number(v)]?.voice;if(key)announce(key);}});
 for(const key of keys){$(`voice-${key}`).disabled=!voiceSupported;$(`voice-${key}`).addEventListener('click',()=>announce(key));}
 $('voice-stop').disabled=!voiceSupported;$('voice-stop').addEventListener('click',stopVoice);language.disabled=!voiceSupported;language.addEventListener('change',()=>{stopVoice();refreshVoices();});voice.addEventListener('change',stopVoice);if(voiceSupported)synth.addEventListener('voiceschanged',refreshVoices);refreshVoices();stopVoice();
