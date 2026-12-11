@@ -5,6 +5,92 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export const MODEL_FILE = 'MEETA_Traffic_Signal.glb';
 const directions = { overview:[.45,.66,1.25], front:[0,.10,1], rear:[0,.10,-1], left:[-1,.10,0], right:[1,.10,0], top:[0,1,.025], bottom:[0,-1,.025] };
+
+// Use the original GLB names (Three.js may sanitize or uniquify object.name).
+// A robot ID identifies its complete assembly, never its separate mesh names.
+function focusName(o, parser) {
+  const i=parser?.associations?.get(o)?.nodes;
+  return String((i!=null ? parser?.json?.nodes?.[i]?.name : '') || o.userData?.name || o.name || '').replace(/_/g,' ').trim();
+}
+function robotInfo(name) {
+  const m=name.match(/^\s*MEETA[\s.\-]*(?:robot[\s.\-]*)?(\d+)\b/i);
+  if(!m)return null;
+  const id=Number(m[1]);
+  const tail=name.slice(m[0].length).replace(/^[\s/|:–—.-]+/,'').trim();
+  const isRole=/\b(?:escort|assistance|assist|awareness|patrol|education|guidance|guide|help|service|safety|monitor|helmet|seatbelt|seat belt|traffic rules|traffic control)\b/i.test(tail);
+  return {id,role:isRole?tail:''};
+}
+const locationTypes=[
+  [/\b(?:four|4)[\s-]*(?:way|road|arm)[\s-]*(?:junction|intersection|crossing|signal)?\b/i,'Four-way junction'],
+  [/\b(?:three|3|t)[\s-]*(?:way|road|arm|junction|intersection)[\s-]*(?:junction|intersection|crossing|signal)?\b/i,'Three-way junction'],
+  [/\b(?:round[\s-]*about|rotary)\b/i,'Roundabout'],
+  [/\bring[\s-]*road\b/i,'Ring road'],
+  [/\b(?:fly[\s-]*over|overpass)\b/i,'Flyover'],
+  [/\b(?:toll[\s-]*(?:gate|plaza|booth)|(?:national[\s-]*)?highway[\s-]*toll)\b/i,'Tollgate'],
+  [/\b(?:zebra[\s-]*cross(?:ing)?|pedestrian[\s-]*cross(?:ing)?)\b/i,'Pedestrian crossing'],
+  [/\b(?:junction|intersection)\b/i,'Junction'],
+  [/\btraffic[\s-]*signal\b/i,'Traffic signal'],
+  [/\b(?:national[\s-]*highway|highway)\b/i,'Highway']
+];
+function locationInfo(name) {
+  // Do not interpret the names of robot components or robot roles as locations.
+  if(/\bmeeta\b/i.test(name)||!name)return null;
+  const prefix=name.split(/[\/|:]/)[0].trim();
+  for(const [pattern,label] of locationTypes){
+    const m=pattern.exec(prefix);if(!m)continue;
+    const rest=prefix.slice(m.index+m[0].length);
+    const before=prefix.slice(0,m.index).trim();
+    // Only use explicit location identifiers, never Blender duplicate suffixes (.001).
+    const number=rest.match(/^[\s-]+(?:no\.?\s*|#\s*)?(\d+|[A-Z](?=\s|$))/i)?.[1];
+    const compass=rest.match(/^[\s-]+(north|south|east|west)\b/i)?.[1] || before.match(/\b(north|south|east|west)$/i)?.[1];
+    const qualifier=number?( /^\d+$/.test(number)?String(Number(number)).padStart(2,'0'):number.toUpperCase() ):compass?compass[0].toUpperCase()+compass.slice(1).toLowerCase():'';
+    const part=/\b(?:pole|lamp|light|bulb|lens|head|housing|cable|wire|post|stripe|marking|arrow|board|sign|barrier|kerb|curb|mesh|material|texture|paint|display|gantry|pillar|column|support|railing|beam|surface|panel|base|wheel|car|bus|truck|bike|person|pedestrian model)\b/i.test(prefix);
+    // A generic traffic light component is not a useful separate destination.
+    if(label==='Traffic signal' && part && !qualifier)return null;
+    return {key:label+'|'+qualifier,name:label+(qualifier?' '+qualifier:''),part};
+  }
+  return null;
+}
+function collectFocusTargets(model,parser) {
+  const robots=new Map(),locations=new Map(),names=new Map();
+  const meshes=new Map();
+  model.traverse(o=>names.set(o,focusName(o,parser)));
+  function hasMesh(o){if(meshes.has(o))return meshes.get(o);const result=!!o.isMesh||o.children.some(hasMesh);meshes.set(o,result);return result;}
+  function add(map,key,name,object,kind,role=''){
+    let t=map.get(key);if(!t){t={name,kind,objects:[],role:''};map.set(key,t);}
+    if(role&&!t.role)t.role=role;
+    t.objects.push(object);
+  }
+  function visit(o,activeRobot=null,activeLocation=null){
+    if(o.isBone||o.isLight||o.isCamera)return;
+    const name=names.get(o)||'';
+    const robot=robotInfo(name);
+    if(robot){
+      const label='MEETA '+String(robot.id).padStart(2,'0');
+      if(hasMesh(o))add(robots,robot.id,label,o,'robot',robot.role);
+      else if(robot.role&&robots.has(robot.id)&&!robots.get(robot.id).role)robots.get(robot.id).role=robot.role;
+      activeRobot=robot.id;
+    }else if(activeRobot===null){
+      const loc=locationInfo(name);
+      if(loc&&hasMesh(o)){
+        // Prefer the outer named location. Parts inside that location do not create other menu items.
+        if(!activeLocation){add(locations,loc.key,loc.name,o,'location');if(!loc.part)activeLocation=loc.key;}
+      }
+    }
+    for(const child of o.children)visit(child,activeRobot,activeLocation);
+  }
+  visit(model);
+  // Remove nested duplicates, retaining a group and any separately exported pieces of the same ID.
+  const compact=t=>{
+    const set=new Set(t.objects);
+    t.objects=[...set].filter(o=>{for(let p=o.parent;p;p=p.parent)if(set.has(p))return false;return true;});
+    if(t.role)t.name+=' – '+t.role;
+    return t;
+  };
+  return [...[...robots.entries()].sort((a,b)=>a[0]-b[0]).map(([,t])=>compact(t)),
+          ...[...locations.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).map(compact)];
+}
+
 export class TrafficStage {
   constructor(canvas) {
     this.canvas=canvas; this.playback='stopped'; this.actions=[]; this.frameId=0; this.lastTime=0; this.disposed=false;
@@ -26,20 +112,7 @@ export class TrafficStage {
     if(this.model){this.mixer?.stopAllAction();this.mixer?.uncacheRoot(this.model);this.scene.remove(this.model);this.release(this.model);}
     this.model=gltf.scene;this.scene.add(this.model);this.model.updateMatrixWorld(true);this.bounds=new THREE.Box3().setFromObject(this.model);
     if(this.bounds.isEmpty()){throw new Error('No visible model geometry');}
-    this.targets=[];
-    // Use actual exported node names only; unnamed/merged models still work in overview.
-    const matches = /meeta|traffic.?signal|junction|roundabout|ring.?road|fly.?over|toll.?gate|zebra.?cross|pedestrian.?cross/i;
-    const seen = new Set();
-    this.model.traverse(o=>{
-      if(this.targets.length>=100 || o.isBone || o.isCamera || o.isLight) return;
-      const name=String(o.userData?.name || o.name || '');
-      if(!matches.test(name) || seen.has(name)) return;
-      // Skip obvious individual robot components and nodes with no renderable geometry.
-      if(/eye|elbow|finger|servo|wheel|bicep|shoulder|material|texture/i.test(name)) return;
-      let hasMesh=false; o.traverse(c=>{if(c.isMesh)hasMesh=true;});
-      if(!hasMesh)return;
-      seen.add(name);this.targets.push({name,object:o});
-    });
+    this.targets=collectFocusTargets(this.model,gltf.parser);
     this.mixer=new THREE.AnimationMixer(this.model);this.actions=gltf.animations.map(c=>this.mixer.clipAction(c).setLoop(THREE.LoopRepeat,Infinity));this.duration=Math.max(0,...gltf.animations.map(c=>c.duration));this.playback='stopped';
     this.focus('overview');this.play();return gltf;
   }
@@ -47,7 +120,8 @@ export class TrafficStage {
   focusTarget(index){
     const target=this.targets?.[index];if(!target)return false;
     this.model.updateMatrixWorld(true);
-    const bounds=new THREE.Box3().setFromObject(target.object);
+    const bounds=new THREE.Box3();
+    for(const object of target.objects)bounds.expandByObject(object);
     if(bounds.isEmpty())return false;
     this.place(bounds,[.45,.35,1.25]);return true;
   }

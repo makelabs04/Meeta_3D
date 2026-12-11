@@ -17,7 +17,11 @@ async function load(){
     const gltf=await stage.load((p,bytes)=>{$('factory-loading-detail').textContent=p!==null?`Loading model · ${p}%`:`Loading model · ${(bytes/1048576).toFixed(1)} MB received`;});
     if(!gltf)return;
     const select=$('scene-focus');select.replaceChildren(new Option('Full environment',''));
-    stage.targets.forEach((target,i)=>select.add(new Option(target.name.replace(/_/g,' '),String(i))));
+    for(const [kind,label] of [['robot','MEETA Robots'],['location','Traffic Locations']]){
+      const group=document.createElement('optgroup');group.label=label;
+      stage.targets.forEach((target,i)=>{if(target.kind===kind)group.append(new Option(target.name,String(i)));});
+      if(group.children.length)select.append(group);
+    }
     loading.hidden=true;setReady(true);select.disabled=!stage.targets.length;
     for(const id of playback)$(id).disabled=!stage.actions.length;
     stage.speed(Number($('speed').value));markFocus('overview');sync();
