@@ -104,7 +104,21 @@ export class TrafficStage {
     this.scene.add(new THREE.HemisphereLight(0xffffff,0xa8a39a,.85));
     for(const [strength,pos] of [[1.8,[-7,17,11]],[.35,[7,10,-7]],[.2,[0,8,-12]]]) {const l=new THREE.DirectionalLight(0xffffff,strength);l.position.set(...pos);this.scene.add(l);}
     const room=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(this.renderer); this.environment=pmrem.fromScene(room,.04); this.scene.environment=this.environment.texture;this.scene.environmentIntensity=.22;room.dispose();pmrem.dispose();
-    this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(canvas.parentElement);this.resize();
+    this.viewportWidth=0;this.viewportHeight=0;this.viewportVisible=false;
+    this.resizeFrame=0;this.contextLost=false;
+    this.onContextLost=e=>{e.preventDefault();this.contextLost=true;this.lastTime=0;cancelAnimationFrame(this.frameId);this.frameId=0;};
+    this.onContextRestored=()=>{
+      if(this.disposed)return;
+      this.contextLost=false;this.viewportWidth=0;this.viewportHeight=0;
+      // Three restores its renderer state; regenerate the GPU-only lighting map.
+      const room=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(this.renderer);
+      this.environment?.dispose();this.environment=pmrem.fromScene(room,.04);
+      this.scene.environment=this.environment.texture;room.dispose();pmrem.dispose();
+      this.resize();this.scheduleResize();
+    };
+    canvas.addEventListener('webglcontextlost',this.onContextLost);
+    canvas.addEventListener('webglcontextrestored',this.onContextRestored);
+    this.observer=new ResizeObserver(()=>this.scheduleResize());this.observer.observe(canvas.parentElement);this.resize();
   }
   async load(progress) {
     const gltf=await new GLTFLoader().loadAsync(new URL(`./models/${MODEL_FILE}`,document.baseURI).href,e=>progress(e.lengthComputable&&e.total?Math.min(100,Math.round(e.loaded/e.total*100)):null,e.loaded));
@@ -132,8 +146,44 @@ export class TrafficStage {
   pause(){if(!this.actions.length)return false;for(const a of this.actions)a.paused=true;this.playback='paused';this.lastTime=0;this.requestRender();return true;}
   stop(){if(!this.actions.length)return false;for(const a of this.actions){a.reset().play();a.time=0;a.paused=true;}this.mixer.update(0);this.playback='stopped';this.lastTime=0;this.requestRender();return true;}
   speed(v){if(this.mixer)this.mixer.timeScale=v;}
-  resize(){if(this.disposed)return;const r=this.canvas.getBoundingClientRect(),w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));const old=this.camera.aspect;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);if(this.model&&old>0&&old!==this.camera.aspect){const f=Math.max(1,1/this.camera.aspect)/Math.max(1,1/old);this.zoom(f);}this.requestRender();}
-  requestRender(){if(this.frameId||this.disposed)return;this.frameId=requestAnimationFrame(t=>{this.frameId=0;const dt=this.lastTime?Math.min(.1,(t-this.lastTime)/1000):0;this.lastTime=this.playback==='playing'?t:0;if(this.playback==='playing')this.mixer?.update(dt);this.controls.update();const near=Math.max(.015,this.camera.position.distanceTo(this.controls.target)/5000);if(Math.abs(near-this.camera.near)>near*.1){this.camera.near=near;this.camera.updateProjectionMatrix();}this.renderer.render(this.scene,this.camera);if(this.playback==='playing')this.requestRender();});}
+  // Ignore transient hidden/zero-sized iframe and fullscreen layouts. Never
+  // change the selected camera position or orbit target just because of resize.
+  resize(){
+    if(this.disposed||this.contextLost)return false;
+    const r=this.canvas.parentElement.getBoundingClientRect();
+    const w=Math.round(r.width),h=Math.round(r.height);
+    if(!Number.isFinite(w)||!Number.isFinite(h)||w<2||h<2){
+      this.viewportVisible=false;this.lastTime=0;return false;
+    }
+    this.viewportVisible=true;
+    const ratio=Math.min(window.devicePixelRatio||1,1.5);
+    if(this.viewportWidth!==w||this.viewportHeight!==h||this.renderer.getPixelRatio()!==ratio){
+      this.viewportWidth=w;this.viewportHeight=h;
+      if(this.renderer.getPixelRatio()!==ratio)this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(w,h,false);
+    }
+    this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
+    this.requestRender();return true;
+  }
+  scheduleResize(){
+    if(this.disposed||this.resizeFrame)return;
+    this.resizeFrame=requestAnimationFrame(()=>{this.resizeFrame=0;this.resize();});
+  }
+  requestRender(){
+    if(this.frameId||this.disposed||this.contextLost||!this.viewportVisible)return;
+    this.frameId=requestAnimationFrame(t=>{
+      this.frameId=0;
+      if(this.disposed||this.contextLost||!this.viewportVisible)return;
+      const dt=this.lastTime?Math.min(.1,(t-this.lastTime)/1000):0;
+      this.lastTime=this.playback==='playing'?t:0;
+      if(this.playback==='playing')this.mixer?.update(dt);
+      this.controls.update();
+      const near=Math.max(.015,this.camera.position.distanceTo(this.controls.target)/5000);
+      if(Math.abs(near-this.camera.near)>near*.1){this.camera.near=near;this.camera.updateProjectionMatrix();}
+      this.renderer.render(this.scene,this.camera);
+      if(this.playback==='playing')this.requestRender();
+    });
+  }
   release(root){const all=new Set();root.traverse(o=>{if(o.geometry)all.add(o.geometry);for(const m of [].concat(o.material||[])){all.add(m);for(const v of Object.values(m))if(v?.isTexture)all.add(v);}});for(const x of all)x.dispose();}
-  dispose(){this.disposed=true;cancelAnimationFrame(this.frameId);this.observer.disconnect();this.controls.dispose();this.mixer?.stopAllAction();if(this.model)this.release(this.model);this.environment.dispose();this.renderer.dispose();}
+  dispose(){this.disposed=true;cancelAnimationFrame(this.frameId);cancelAnimationFrame(this.resizeFrame);this.canvas.removeEventListener('webglcontextlost',this.onContextLost);this.canvas.removeEventListener('webglcontextrestored',this.onContextRestored);this.observer.disconnect();this.controls.dispose();this.mixer?.stopAllAction();if(this.model)this.release(this.model);this.environment.dispose();this.renderer.dispose();}
 }

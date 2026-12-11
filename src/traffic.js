@@ -55,9 +55,47 @@ function stopVoice(){token++;if(voiceSupported)synth.cancel();utterance=null;for
 function announce(key){stopVoice();if(!voiceSupported)return;refreshVoices();if(language.value==='ta'&&!voices.length){voiceStatus('Tamil voice not found · Install or enable a Tamil speech voice.');return;}const current=token;const u=new SpeechSynthesisUtterance(messages[language.value][key]);const selected=voices.find(v=>v.voiceURI===voice.value)||voices[0];if(selected)u.voice=selected;u.lang=selected?.lang||(language.value==='ta'?'ta-IN':'en-IN');u.rate=.92;utterance=u;$(`voice-${key}`).setAttribute('aria-pressed','true');voiceStatus('MEETA · Preparing announcement…');u.onstart=()=>{if(current===token)voiceStatus('MEETA · '+$(`voice-${key}`).textContent);};u.onend=()=>{if(current===token){stopVoice();voiceStatus('Announcement completed.');}};u.onerror=e=>{if(current===token){stopVoice();voiceStatus(`Voice unavailable (${e.error||'speech error'}) · Try another voice.`);}};try{synth.speak(u);}catch{stopVoice();voiceStatus('Unable to start speech.');}}
 for(const key of keys){$(`voice-${key}`).disabled=!voiceSupported;$(`voice-${key}`).addEventListener('click',()=>announce(key));}
 $('voice-stop').disabled=!voiceSupported;$('voice-stop').addEventListener('click',stopVoice);language.disabled=!voiceSupported;language.addEventListener('change',()=>{stopVoice();refreshVoices();});voice.addEventListener('change',stopVoice);if(voiceSupported)synth.addEventListener('voiceschanged',refreshVoices);refreshVoices();stopVoice();
-function fullscreenState(){const active=document.fullscreenElement===viewer||viewer.classList.contains('is-expanded');for(const id of ['fullscreen','stage-fullscreen'])$(id).setAttribute('aria-pressed',String(active));$('stage-fullscreen').textContent=active?'⤢':'⛶';$('fullscreen').innerHTML=active?'<span aria-hidden="true">⤢</span> Exit fullscreen':'<span aria-hidden="true">⛶</span> Fullscreen';stage?.resize();}
+// Fullscreen inside the workspace iframe can change dimensions over several
+// frames. Re-measure after layout settles, without loading the GLB again.
+let resizeGeneration=0,resizeTimers=[];
+function refreshViewport(){
+  const generation=++resizeGeneration;
+  for(const timer of resizeTimers)clearTimeout(timer);
+  resizeTimers=[];
+  stage?.scheduleResize();
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(generation===resizeGeneration)stage?.resize();
+  }));
+  for(const delay of [80,250,500])resizeTimers.push(setTimeout(()=>{
+    if(generation===resizeGeneration)stage?.resize();
+  },delay));
+}
+function fullscreenState(){
+  const active=document.fullscreenElement===viewer||viewer.classList.contains('is-expanded');
+  for(const id of ['fullscreen','stage-fullscreen'])$(id).setAttribute('aria-pressed',String(active));
+  $('stage-fullscreen').textContent=active?'⤢':'⛶';
+  $('fullscreen').innerHTML=active?'<span aria-hidden="true">⤢</span> Exit fullscreen':'<span aria-hidden="true">⛶</span> Fullscreen';
+  refreshViewport();
+}
 function expand(value){viewer.classList.toggle('is-expanded',value);document.body.classList.toggle('retail-expanded',value);fullscreenState();}
-async function toggleFullscreen(){if(viewer.classList.contains('is-expanded')){expand(false);return;}if(document.fullscreenElement===viewer){await document.exitFullscreen();return;}try{if(!viewer.requestFullscreen)throw Error('Unsupported');await viewer.requestFullscreen();}catch{expand(true);}}
-for(const id of ['fullscreen','stage-fullscreen'])$(id).addEventListener('click',toggleFullscreen);document.addEventListener('fullscreenchange',fullscreenState);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&viewer.classList.contains('is-expanded'))expand(false);});
+let fullscreenBusy=false;
+async function toggleFullscreen(){
+  if(fullscreenBusy)return;
+  fullscreenBusy=true;
+  try{
+    if(viewer.classList.contains('is-expanded')){expand(false);return;}
+    if(document.fullscreenElement===viewer){await document.exitFullscreen();return;}
+    try{if(!viewer.requestFullscreen)throw Error('Unsupported');await viewer.requestFullscreen();}
+    catch{expand(true);}
+  }catch(e){console.warn('Unable to switch fullscreen mode',e);}
+  finally{fullscreenBusy=false;fullscreenState();}
+}
+for(const id of ['fullscreen','stage-fullscreen'])$(id).addEventListener('click',toggleFullscreen);
+document.addEventListener('fullscreenchange',fullscreenState);
+window.addEventListener('resize',refreshViewport);
+window.visualViewport?.addEventListener('resize',refreshViewport);
+window.addEventListener('pageshow',refreshViewport);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshViewport();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&viewer.classList.contains('is-expanded'))expand(false);});
 canvas.addEventListener('keydown',e=>{if(!ready||e.ctrlKey||e.altKey||e.metaKey)return;const k=e.key.toLowerCase();if(k==='r')focus('overview');else if(k==='f')focus('front');else if(k==='t')focus('top');else if(k==='b')focus('bottom');else if(k==='+'||k==='=')stage.zoom(.77);else if(k==='-')stage.zoom(1.3);else return;e.preventDefault();});
 setReady(false);load();window.addEventListener('pagehide',e=>{stopVoice();if(!e.persisted)stage?.dispose();});
