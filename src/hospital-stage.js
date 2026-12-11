@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export const MODEL_FILE = 'MEETA_Hospital.glb';
-const directions = { overview:[.45,.66,1.25], front:[0,.10,1], rear:[0,.10,-1], left:[-1,.10,0], right:[1,.10,0], top:[0,1,.025], bottom:[0,-1,.025] };
+const directions = { overview:[.35,1.45,1.2], front:[0,.10,1], rear:[0,.10,-1], left:[-1,.10,0], right:[1,.10,0], top:[0,1,.025], bottom:[0,-1,.025] };
 
 // Use the original GLB names (Three.js may sanitize or uniquify object.name).
 // A robot ID identifies its complete assembly, never its separate mesh names.
@@ -15,8 +15,6 @@ function focusName(o, parser) {
 // Group numbered robot assemblies; keep body meshes out of the menu.
 const partPattern=/\b(?:chest|neck|shoulder|elbow|bicep|wrist|hand|face|eye|ear|head|hip|triangle|base|wheel|servo|joint|mesh|material|texture|panel|plate|screw|bolt|display|screen|text|door|window|wall|roof|floor|ceiling|pillar|column|chair|table|sign|light|lamp|frame|handle|tool|instrument)\b/i;
 const zones=[
- [/^Hospital\s+Exterior(?:\s*$|\s*[|/])/i,'Hospital Exterior','welcome'],
- [/^Hospital\s+Interior(?:\s*$|\s*[|/])/i,'Hospital Interior','welcome'],
  [/\b(?:operation(?:\s+theatre|\s+theater|\s+room|\s+support)?|surgical(?:\s+support)?|surgery|ot\s+zone)\b/i,'Operation support','operation'],
  [/\b(?:scan(?:ner|ning)?|radiology|diagnostic(?:s)?|mri|ct\s+scan|x[\s-]?ray)\b/i,'Scan service','scan'],
  [/\b(?:wheel[\s-]*chair|patient\s+(?:assist(?:ance)?|escort|transport|support)|mobility)\b/i,'Patient assistance','wheelchair'],
@@ -49,6 +47,13 @@ function locationInfo(name){
  return {...info,part:partPattern.test(prefix)&&!explicit};
 }
 export function collectFocusTargets(model,parser){
+ // New hospital model carries explicit focus metadata; use it instead of guessing
+ // from hundreds of furnishing names. Keep legacy fallback for older GLBs.
+ const explicit=[], named=new Map();model.traverse(o=>named.set(focusName(o,parser),o));model.traverse(o=>{const d=o.userData||{};
+  if(d.focus&&d.hospitalService)explicit.push({name:focusName(o,parser),kind:'robot',objects:[o],voice:d.voiceKey,focusRadius:1.75,actors:(d.interactionActors||[]).map(n=>named.get(n)).filter(Boolean),cueStart:d.animationStart||0});
+  else if(d.hospitalLocation)explicit.push({name:d.hospitalLocation,kind:'location',objects:[o],markerOnly:true,voice:d.voiceKey,focusRadius:d.focusRadius||3,actors:(d.interactionActors||[]).map(n=>named.get(n)).filter(Boolean)});
+ });
+ if(explicit.length)return explicit.sort((a,b)=>a.kind===b.kind?a.name.localeCompare(b.name):a.kind==='robot'?-1:1);
  const robots=new Map(),locations=new Map(),markers=new Map(),names=new Map(),meshes=new Map();
  model.traverse(o=>names.set(o,focusName(o,parser)));
  function hasMesh(o){if(meshes.has(o))return meshes.get(o);const v=!!o.isMesh||o.children.some(hasMesh);meshes.set(o,v);return v;}
@@ -86,7 +91,7 @@ export class HospitalStage {
     this.scene=new THREE.Scene(); this.camera=new THREE.PerspectiveCamera(43,1,.015,500); this.camera.position.set(18,12,23);
     this.controls=new OrbitControls(this.camera,canvas); Object.assign(this.controls,{enableDamping:true,dampingFactor:.09,enablePan:true,screenSpacePanning:true,zoomToCursor:true,rotateSpeed:.77,minPolarAngle:.025,maxPolarAngle:Math.PI-.025,minDistance:.25,maxDistance:250});
     this.controls.mouseButtons.RIGHT=THREE.MOUSE.PAN; this.controls.touches.TWO=THREE.TOUCH.DOLLY_PAN;
-    this.controls.addEventListener('change',()=>this.requestRender()); this.controls.addEventListener('start',()=>this.onManual?.());
+    this.controls.addEventListener('change',()=>this.requestRender()); this.controls.addEventListener('start',()=>{this.follow=null;this.onManual?.();});
     this.scene.add(new THREE.HemisphereLight(0xffffff,0xa8a39a,.85));
     for(const [strength,pos] of [[1.8,[-7,17,11]],[.35,[7,10,-7]],[.2,[0,8,-12]]]) {const l=new THREE.DirectionalLight(0xffffff,strength);l.position.set(...pos);this.scene.add(l);}
     const room=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(this.renderer); this.environment=pmrem.fromScene(room,.04); this.scene.environment=this.environment.texture;this.scene.environmentIntensity=.22;room.dispose();pmrem.dispose();
@@ -112,21 +117,27 @@ export class HospitalStage {
     if(this.model){this.mixer?.stopAllAction();this.mixer?.uncacheRoot(this.model);this.scene.remove(this.model);this.release(this.model);}
     this.model=gltf.scene;this.scene.add(this.model);this.model.updateMatrixWorld(true);this.bounds=new THREE.Box3().setFromObject(this.model);
     if(this.bounds.isEmpty()){throw new Error('No visible model geometry');}
-    this.targets=collectFocusTargets(this.model,gltf.parser);
+    this.targets=collectFocusTargets(this.model,gltf.parser);this.crowd=[];this.model.traverse(o=>{if(o.userData?.hospitalPatient&&(/^(Corridor|Lobby)/.test(o.name)))this.crowd.push(o);});
     this.mixer=new THREE.AnimationMixer(this.model);this.actions=gltf.animations.map(c=>this.mixer.clipAction(c).setLoop(THREE.LoopRepeat,Infinity));this.duration=Math.max(0,...gltf.animations.map(c=>c.duration));this.playback='stopped';
     this.focus('overview');this.play();return gltf;
   }
-  focus(key){if(!this.model)return false;return this.view(key);}
+  focus(key){if(!this.model)return false;this.follow=null;return this.view(key);}
+  setCrowd(value){for(const o of this.crowd||[])o.visible=value;this.requestRender();}
+  restartCue(t=0){if(!this.actions.length)return;for(const a of this.actions){a.reset().play();a.time=t;a.paused=false;}this.mixer.update(0);this.playback='playing';this.lastTime=0;this.requestRender();}
   focusTarget(index){
-    const target=this.targets?.[index];if(!target)return false;
+    const target=this.targets?.[index];if(!target)return false;this.follow=null;
+    if(target.kind==='robot')this.restartCue(target.cueStart||0);
     this.model.updateMatrixWorld(true);
     const bounds=new THREE.Box3();
     for(const object of target.objects){
-      if(target.markerOnly){const p=object.getWorldPosition(new THREE.Vector3());const half=Math.max(.15,Math.min(3,this.bounds.getSize(new THREE.Vector3()).length()*.025));bounds.expandByPoint(p.clone().addScalar(-half));bounds.expandByPoint(p.clone().addScalar(half));}
-      else bounds.expandByObject(object);
+      if(target.markerOnly){const p=object.getWorldPosition(new THREE.Vector3());const half=target.focusRadius||Math.max(.15,Math.min(3,this.bounds.getSize(new THREE.Vector3()).length()*.025));bounds.expandByPoint(p.clone().addScalar(-half));bounds.expandByPoint(p.clone().addScalar(half));}
+      else {bounds.expandByObject(object);if(target.focusRadius){const p=object.getWorldPosition(new THREE.Vector3());p.y+=.8;const r=target.focusRadius;bounds.expandByPoint(p.clone().add(new THREE.Vector3(-r,-.8,-r)));bounds.expandByPoint(p.clone().add(new THREE.Vector3(r,1.3,r)));}}
     }
+    for(const object of target.actors||[]){if(object.visible)bounds.expandByObject(object);}
     if(bounds.isEmpty())return false;
-    this.place(bounds,target.name==='Hospital Interior'?[.16,1,.24]:target.markerOnly?[.35,.8,1]:[.45,.35,1.25]);return true;
+    this.place(bounds,[.35,1.65,1.20]);
+    if(target.kind==='robot'){const object=target.objects[0];this.follow={object,last:object.getWorldPosition(new THREE.Vector3())};}
+    return true;
   }
   place(b,dir){const center=b.getCenter(new THREE.Vector3()),r=Math.max(.3,b.getBoundingSphere(new THREE.Sphere()).radius);const v=THREE.MathUtils.degToRad(this.camera.fov)/2;const h=Math.atan(Math.tan(v)*this.camera.aspect);const dist=r/Math.sin(Math.min(v,h))*1.08;this.controls.maxDistance=Math.max(250,dist*2);this.camera.far=Math.max(500,dist*4,this.bounds.getBoundingSphere(new THREE.Sphere()).radius*6);this.camera.updateProjectionMatrix();const damp=this.controls.enableDamping;this.controls.enableDamping=false;this.controls.update();this.controls.target.copy(center);this.camera.position.copy(center).addScaledVector(new THREE.Vector3(...dir).normalize(),dist);this.controls.update();this.controls.enableDamping=damp;this.requestRender();}
   view(name){if(!this.model||!directions[name])return false;this.place(this.bounds,directions[name]);return true;}
@@ -165,7 +176,7 @@ export class HospitalStage {
       if(this.disposed||this.contextLost||!this.viewportVisible)return;
       const dt=this.lastTime?Math.min(.1,(t-this.lastTime)/1000):0;
       this.lastTime=this.playback==='playing'?t:0;
-      if(this.playback==='playing')this.mixer?.update(dt);
+      if(this.playback==='playing'){this.mixer?.update(dt);if(this.follow){this.model.updateMatrixWorld(true);const p=this.follow.object.getWorldPosition(new THREE.Vector3()),delta=p.clone().sub(this.follow.last);this.controls.target.add(delta);this.camera.position.add(delta);this.follow.last.copy(p);}}
       this.controls.update();
       const near=Math.max(.015,this.camera.position.distanceTo(this.controls.target)/5000);
       if(Math.abs(near-this.camera.near)>near*.1){this.camera.near=near;this.camera.updateProjectionMatrix();}

@@ -8,7 +8,7 @@ let stage,ready=false,busy=false;
 const status=text=>{$('factory-status').textContent=text;};
 function markFocus(key){for(const b of focusButtons)b.setAttribute('aria-pressed',String(b.dataset.focus===key));}
 function sync(){for(const key of ['play','pause','stop'])$(key).setAttribute('aria-pressed',String(stage?.playback===({play:'playing',pause:'paused',stop:'stopped'})[key]));}
-function setReady(value){ready=value;$('voice-selected').disabled=true;for(const id of [...playback,...cameraControls,'scene-focus'])$(id).disabled=!value;for(const b of focusButtons)b.disabled=!value;}
+function setReady(value){ready=value;$('voice-selected').disabled=true;for(const id of [...playback,...cameraControls,'scene-focus','patient-mode'])$(id).disabled=!value;for(const b of focusButtons)b.disabled=!value;}
 async function load(){
   if(busy)return;busy=true;setReady(false);loading.hidden=false;$('factory-retry').hidden=true;
   $('factory-loading-title').textContent='Loading MEETA Hospital Environment…';$('factory-loading-detail').textContent='Preparing 3D environment';
@@ -24,15 +24,17 @@ async function load(){
     }
     loading.hidden=true;setReady(true);select.disabled=!stage.targets.length;
     for(const id of playback)$(id).disabled=!stage.actions.length;
-    stage.speed(Number($('speed').value));markFocus('overview');sync();
+    stage.speed(Number($('speed').value));stage.setCrowd($('patient-mode').value==='full');markFocus('overview');sync();
     status(stage.actions.length?`${stage.actions.length} animation clip(s) · Overview`:'Hospital model loaded · No embedded animation clips');
   }catch(e){console.error(e);$('factory-loading-title').textContent='Unable to open hospital model';$('factory-loading-detail').textContent=stage?`Check models/${MODEL_FILE} is uploaded and valid.`:'WebGL could not start. Enable hardware acceleration or try another browser.';$('factory-retry').hidden=false;status('Model unavailable');}
   finally{busy=false;}
 }
-function focus(key){if(ready&&stage.focus(key)){$('scene-focus').value='';$('voice-selected').disabled=true;markFocus(key);status(({overview:'Full hospital environment',front:'Front view',top:'Aerial view',bottom:'Bottom view'})[key]||'Custom view');}}
+function focus(key){if(ready&&stage.focus(key)){stopVoice();$('scene-focus').value='';$('voice-selected').disabled=true;markFocus(key);status(({overview:'Full hospital environment',front:'Front view',top:'Aerial view',bottom:'Bottom view'})[key]||'Custom view');}}
 for(const b of focusButtons)b.addEventListener('click',()=>focus(b.dataset.focus));
-$('scene-focus').addEventListener('change',()=>{const value=$('scene-focus').value;if(value===''){focus('overview');return;}if(ready&&stage.focusTarget(Number(value))){markFocus('');const target=stage.targets[Number(value)];$('voice-selected').disabled=!voiceSupported||!target.voice;status(`Focused on ${target.name}`);}});
-for(const key of ['play','pause','stop'])$(key).addEventListener('click',()=>{if(ready&&stage[key]()){sync();status(({play:'Hospital animation playing',pause:'Hospital animation paused',stop:'Hospital animation reset'})[key]);}});
+$('scene-focus').addEventListener('change',()=>{const value=$('scene-focus').value;if(value===''){focus('overview');return;}if(ready&&stage.focusTarget(Number(value))){markFocus('');const target=stage.targets[Number(value)];$('voice-selected').disabled=!voiceSupported||!target.voice;status(`Focused on ${target.name}`);sync();if(target.voice&&$('auto-voice').checked)announce(target.voice);else stopVoice();}});
+$('patient-mode').addEventListener('change',()=>{if(ready)stage.setCrowd($('patient-mode').value==='full');});
+$('auto-voice').addEventListener('change',()=>{if(!$('auto-voice').checked)stopVoice();else replaySelected();});
+for(const key of ['play','pause','stop'])$(key).addEventListener('click',()=>{if(ready&&stage[key]()){if(key!=='play')stopVoice();sync();status(({play:'Hospital animation playing',pause:'Hospital animation paused',stop:'Hospital animation reset'})[key]);}});
 $('speed').addEventListener('change',()=>stage?.speed(Number($('speed').value)));
 $('zoom-in').addEventListener('click',()=>stage?.zoom(.77));$('zoom-out').addEventListener('click',()=>stage?.zoom(1.3));
 for(const name of ['front','top','bottom'])$(`view-${name}`).addEventListener('click',()=>focus(name));
@@ -78,21 +80,22 @@ language.id='hospital-language';voice.id='hospital-voice';language.add(new Optio
 for(const [control,text] of [[language,'Language'],[voice,'Voice']]){const label=document.createElement('label');label.htmlFor=control.id;label.textContent=text;$('voice-stop').parentElement.append(label,control);}
 let voices=[],utterance=null,token=0;
 function refreshVoices(){const old=voice.value;voices=voiceSupported?synth.getVoices().filter(v=>v.lang.toLowerCase().split(/[-_]/)[0]===language.value):[];voices.sort((a,b)=>Number(/natural|neural|google|female/i.test(b.name))-Number(/natural|neural|google|female/i.test(a.name)));voice.replaceChildren(new Option(voices.length?'Auto (recommended)':language.value==='ta'?'No Tamil voice found':'Browser default','auto'));for(const v of voices)voice.add(new Option(`${v.name} (${v.lang})`,v.voiceURI));if([...voice.options].some(o=>o.value===old))voice.value=old;voice.disabled=!voices.length;}
-function stopVoice(){token++;if(voiceSupported)synth.cancel();utterance=null;for(const key of keys)$(`voice-${key}`).setAttribute('aria-pressed','false');voiceStatus(voiceSupported?'Voice ready · Select a hospital service announcement.':'Speech unavailable in this browser.');}
+function stopVoice(){token++;if(voiceSupported)synth.cancel();utterance=null;for(const key of keys)$(`voice-${key}`).setAttribute('aria-pressed','false');voiceStatus(voiceSupported?'Voice ready · Select a MEETA robot to hear its conversation.':'Speech unavailable in this browser.');}
 function announce(key){
  stopVoice();if(!voiceSupported)return;refreshVoices();if(language.value==='ta'&&!voices.length){voiceStatus('Tamil voice not found · Install or enable a Tamil speech voice.');return;}
- const current=token, selected=voices.find(v=>v.voiceURI===voice.value)||voices[0],lines=conversations[language.value][key]||conversations[language.value].welcome;
+ const current=token, selected=voices.find(v=>v.voiceURI===voice.value)||voices.find(v=>/female|zira|samantha|veena|neerja|swara|raveena|priya|kavya|pallavi|lekha/i.test(v.name))||voices[0],questionVoice=voices.find(v=>/\bmale\b|david|mark|ravi|prabhat|daniel|guy|mohan/i.test(v.name))||selected,lines=conversations[language.value][key]||conversations[language.value].welcome;
  const button=$(`voice-${key}`);button?.setAttribute('aria-pressed','true');
- function speakLine(i){if(current!==token)return;const u=new SpeechSynthesisUtterance(lines[i]);if(selected)u.voice=selected;u.lang=selected?.lang||(language.value==='ta'?'ta-IN':'en-IN');u.rate=i===0?1:.91;u.pitch=i===0?.87:1.12;utterance=u;
+ function speakLine(i){if(current!==token)return;const u=new SpeechSynthesisUtterance(lines[i]);const speaker=i===0?questionVoice:selected;if(speaker)u.voice=speaker;u.lang=speaker?.lang||(language.value==='ta'?'ta-IN':'en-IN');u.rate=i===0?1:.91;u.pitch=i===0?.87:1.12;utterance=u;
   u.onstart=()=>{if(current===token)voiceStatus((i===0?'Visitor / staff: ':'MEETA: ')+lines[i]);};
   u.onend=()=>{if(current!==token)return;if(i+1<lines.length){speakLine(i+1);}else{utterance=null;button?.setAttribute('aria-pressed','false');voiceStatus('MEETA: '+lines[i]);}};
   u.onerror=e=>{if(current===token){stopVoice();voiceStatus(`Voice unavailable (${e.error||'speech error'}) · Try another voice.`);}};try{synth.speak(u);}catch{stopVoice();voiceStatus('Unable to start speech.');}
  }
  voiceStatus('Preparing dialogue…');speakLine(0);
 }
-$('voice-selected').addEventListener('click',()=>{const v=$('scene-focus').value;if(v!==''&&ready){const key=stage.targets[Number(v)]?.voice;if(key)announce(key);}});
-for(const key of keys){$(`voice-${key}`).disabled=!voiceSupported;$(`voice-${key}`).addEventListener('click',()=>announce(key));}
-$('voice-stop').disabled=!voiceSupported;$('voice-stop').addEventListener('click',stopVoice);language.disabled=!voiceSupported;language.addEventListener('change',()=>{stopVoice();refreshVoices();});voice.addEventListener('change',stopVoice);if(voiceSupported)synth.addEventListener('voiceschanged',refreshVoices);refreshVoices();stopVoice();
+function replaySelected(){const v=$('scene-focus').value;if(v!==''&&ready){const key=stage.targets[Number(v)]?.voice;if(key){announce(key);return;}}stopVoice();}
+$('voice-selected').addEventListener('click',replaySelected);
+for(const key of keys){$(`voice-${key}`).disabled=!voiceSupported;$(`voice-${key}`).addEventListener('click',()=>{if(ready){const index=stage.targets.findIndex(t=>t.kind==='robot'&&t.voice===key);if(index>=0){$('scene-focus').value=String(index);stage.focusTarget(index);markFocus('');sync();$('voice-selected').disabled=!voiceSupported;status(`Focused on ${stage.targets[index].name}`);}}announce(key);});}
+$('voice-stop').disabled=!voiceSupported;$('voice-stop').addEventListener('click',stopVoice);language.disabled=!voiceSupported;language.addEventListener('change',()=>{stopVoice();refreshVoices();if($('auto-voice').checked)replaySelected();});voice.addEventListener('change',()=>{if($('auto-voice').checked)replaySelected();else stopVoice();});if(voiceSupported)synth.addEventListener('voiceschanged',refreshVoices);refreshVoices();stopVoice();
 // Fullscreen inside the workspace iframe can change dimensions over several
 // frames. Re-measure after layout settles, without loading the GLB again.
 let resizeGeneration=0,resizeTimers=[];
