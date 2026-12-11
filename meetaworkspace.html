@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Explore MEETA in four interactive 3D environments: smart factory, college campus, retail shops and traffic signals.">
+  <meta name="description" content="Explore MEETA in three interactive 3D environments: smart factory, college campus and retail shops.">
   <link rel="icon" type="image/png" href="./assets/logo.png">
   <title>MEETA Workspace · MAKE Labs</title>
   <link rel="stylesheet" href="./src/workspace.css">
@@ -100,7 +100,6 @@
         <button class="meeta-workspace-tab" id="meeta-tab-factory" role="tab" type="button" aria-controls="meeta-panel-factory" aria-selected="true" tabindex="0">Factory</button>
         <button class="meeta-workspace-tab" id="meeta-tab-college" role="tab" type="button" aria-controls="meeta-panel-college" aria-selected="false" tabindex="-1">College</button>
         <button class="meeta-workspace-tab" id="meeta-tab-shop" role="tab" type="button" aria-controls="meeta-panel-shop" aria-selected="false" tabindex="-1">Shop</button>
-        <button class="meeta-workspace-tab" id="meeta-tab-traffic" role="tab" type="button" aria-controls="meeta-panel-traffic" aria-selected="false" tabindex="-1">Traffic Signal</button>
       </div>
 
       <div class="meeta-workspace-panel" id="meeta-panel-factory" role="tabpanel" aria-labelledby="meeta-tab-factory">
@@ -164,9 +163,6 @@
       </div>
       <div class="meeta-workspace-panel meeta-embedded-panel" id="meeta-panel-shop" role="tabpanel" aria-labelledby="meeta-tab-shop" hidden>
         <iframe class="meeta-workspace-frame" id="meeta-shop-frame" title="MEETA Smart Retail Explorer" data-src="./meetashop.html" allow="fullscreen; autoplay" allowfullscreen></iframe>
-      </div>
-      <div class="meeta-workspace-panel meeta-embedded-panel" id="meeta-panel-traffic" role="tabpanel" aria-labelledby="meeta-tab-traffic" hidden>
-        <iframe class="meeta-workspace-frame" id="meeta-traffic-frame" title="MEETA Traffic Signal Explorer" data-src="./meetatraffic.html" allow="fullscreen; autoplay" allowfullscreen></iframe>
       </div>
     </main>
   </div>
