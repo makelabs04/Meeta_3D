@@ -15,6 +15,8 @@ function focusName(o, parser) {
 // Group numbered robot assemblies; keep body meshes out of the menu.
 const partPattern=/\b(?:chest|neck|shoulder|elbow|bicep|wrist|hand|face|eye|ear|head|hip|triangle|base|wheel|servo|joint|mesh|material|texture|panel|plate|screw|bolt|display|screen|text|door|window|wall|roof|floor|ceiling|pillar|column|chair|table|sign|light|lamp|frame|handle|tool|instrument)\b/i;
 const zones=[
+ [/^Hospital\s+Exterior(?:\s*$|\s*[|/])/i,'Hospital Exterior','welcome'],
+ [/^Hospital\s+Interior(?:\s*$|\s*[|/])/i,'Hospital Interior','welcome'],
  [/\b(?:operation(?:\s+theatre|\s+theater|\s+room|\s+support)?|surgical(?:\s+support)?|surgery|ot\s+zone)\b/i,'Operation support','operation'],
  [/\b(?:scan(?:ner|ning)?|radiology|diagnostic(?:s)?|mri|ct\s+scan|x[\s-]?ray)\b/i,'Scan service','scan'],
  [/\b(?:wheel[\s-]*chair|patient\s+(?:assist(?:ance)?|escort|transport|support)|mobility)\b/i,'Patient assistance','wheelchair'],
@@ -124,7 +126,7 @@ export class HospitalStage {
       else bounds.expandByObject(object);
     }
     if(bounds.isEmpty())return false;
-    this.place(bounds,[.45,.35,1.25]);return true;
+    this.place(bounds,target.name==='Hospital Interior'?[.16,1,.24]:target.markerOnly?[.35,.8,1]:[.45,.35,1.25]);return true;
   }
   place(b,dir){const center=b.getCenter(new THREE.Vector3()),r=Math.max(.3,b.getBoundingSphere(new THREE.Sphere()).radius);const v=THREE.MathUtils.degToRad(this.camera.fov)/2;const h=Math.atan(Math.tan(v)*this.camera.aspect);const dist=r/Math.sin(Math.min(v,h))*1.08;this.controls.maxDistance=Math.max(250,dist*2);this.camera.far=Math.max(500,dist*4,this.bounds.getBoundingSphere(new THREE.Sphere()).radius*6);this.camera.updateProjectionMatrix();const damp=this.controls.enableDamping;this.controls.enableDamping=false;this.controls.update();this.controls.target.copy(center);this.camera.position.copy(center).addScaledVector(new THREE.Vector3(...dir).normalize(),dist);this.controls.update();this.controls.enableDamping=damp;this.requestRender();}
   view(name){if(!this.model||!directions[name])return false;this.place(this.bounds,directions[name]);return true;}
