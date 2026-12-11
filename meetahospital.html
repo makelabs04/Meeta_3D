@@ -51,7 +51,7 @@
       <section class="workspace-viewer" id="workspace-viewer" aria-label="Interactive MEETA hospital environment">
         <div class="retail-options" aria-label="Hospital options">
           <div class="retail-group"><label for="speed">Speed</label><select id="speed" disabled><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><label for="scene-focus">Focus</label><select id="scene-focus" disabled><option value="">Full environment</option></select></div>
-          <div class="retail-group"><button id="voice-welcome" type="button" aria-pressed="false">Welcome &amp; guidance</button><button id="voice-wheelchair" type="button" aria-pressed="false">Patient assistance</button><button id="voice-operation" type="button" aria-pressed="false">Operation support</button><button id="voice-scan" type="button" aria-pressed="false">Scan service</button><button id="voice-selected" type="button" disabled>Speak selected service</button><button id="voice-stop" type="button">Stop voice</button></div>
+          <div class="retail-group"><button id="voice-welcome" type="button" aria-pressed="false">Welcome &amp; guidance</button><button id="voice-wheelchair" type="button" aria-pressed="false">Patient assistance</button><button id="voice-operation" type="button" aria-pressed="false">Operation support</button><button id="voice-scan" type="button" aria-pressed="false">Scan service</button><button id="voice-selected" type="button" disabled>Replay voice</button><button id="voice-stop" type="button">Stop voice</button><label for="auto-voice" style="display:inline-flex;align-items:center;gap:4px"><input id="auto-voice" type="checkbox" checked> Auto voice</label><label for="patient-mode">Patients</label><select id="patient-mode" disabled><option value="full" selected>Full hospital life</option><option value="core">Service patients only</option></select></div>
         </div>
         <div class="workspace-stage" id="workspace-stage">
           <canvas id="factory-canvas" tabindex="0" aria-label="3D hospital environment: drag to rotate, right-drag to pan, scroll to zoom"></canvas>
@@ -87,7 +87,7 @@
             </div>
           </div>
         </div>
-        <div class="retail-voice-status" id="voice-status" role="status">Optional hospital service announcements · Tap to hear MEETA.</div>
+        <div class="retail-voice-status" id="voice-status" role="status">Select a MEETA robot to automatically hear the patient or staff conversation.</div>
         <div class="workspace-guide">
           <span id="factory-status" role="status" aria-live="polite">Loading hospital scene…</span>
           <span class="guide-actions">Drag to rotate <b>·</b> Right-drag to pan <b>·</b> Scroll to zoom</span>
