@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Explore MEETA hospital assistance and service demonstrations in an interactive 3D environment.">
+  <link rel="icon" type="image/png" href="./assets/logo.png">
+  <title>MEETA in Hospitals · MAKE Labs</title>
+  <link rel="stylesheet" href="./src/workspace.css">
+  <link rel="stylesheet" href="./src/retail.css">
+  <style>
+    #scene-focus, #hospital-voice { max-width: min(240px, 65vw); }
+    /* A canvas must not determine the flex height of its own fullscreen stage. */
+    #workspace-stage { min-width: 0; }
+    #factory-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #workspace-viewer:fullscreen, #workspace-viewer.is-expanded {
+      display: flex; flex-direction: column; width: 100%; height: 100vh;
+      height: 100dvh; min-height: 0; overflow: hidden;
+    }
+    #workspace-viewer:fullscreen #workspace-stage,
+    #workspace-viewer.is-expanded #workspace-stage {
+      flex: 1 1 0px; min-height: 0; height: auto; max-height: none;
+    }
+    #workspace-viewer:fullscreen > :not(#workspace-stage),
+    #workspace-viewer.is-expanded > :not(#workspace-stage) { flex: 0 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="workspace-page">
+    <header class="workspace-header">
+      <div class="workspace-header-inner">
+        <div class="workspace-brand">
+          <img src="./assets/make-labs-logo.png" alt="MAKE Labs — Powering Progress" width="206" height="50">
+          <span class="brand-separator" aria-hidden="true"></span>
+          <span class="brand-label">Hospital Service Explorer</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace-main">
+      <div class="workspace-heading">
+        <div class="workspace-heading-text">
+          <p class="workspace-eyebrow"><span></span> MAKE Labs · Healthcare assistance</p>
+          <h1>MEETA in Hospitals<span>.</span></h1>
+          <p>Explore patient assistance, hospital guidance, operation support and scan service demonstrations.</p>
+        </div>
+        <button id="fullscreen" class="head-fullscreen" type="button" aria-label="Make hospital viewer fullscreen" aria-pressed="false"><span aria-hidden="true">⛶</span> Fullscreen</button>
+      </div>
+
+      <section class="workspace-viewer" id="workspace-viewer" aria-label="Interactive MEETA hospital environment">
+        <div class="retail-options" aria-label="Hospital options">
+          <div class="retail-group"><label for="speed">Speed</label><select id="speed" disabled><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><label for="scene-focus">Focus</label><select id="scene-focus" disabled><option value="">Full environment</option></select></div>
+          <div class="retail-group"><button id="voice-welcome" type="button" aria-pressed="false">Welcome &amp; guidance</button><button id="voice-wheelchair" type="button" aria-pressed="false">Patient assistance</button><button id="voice-operation" type="button" aria-pressed="false">Operation support</button><button id="voice-scan" type="button" aria-pressed="false">Scan service</button><button id="voice-selected" type="button" disabled>Speak selected service</button><button id="voice-stop" type="button">Stop voice</button></div>
+        </div>
+        <div class="workspace-stage" id="workspace-stage">
+          <canvas id="factory-canvas" tabindex="0" aria-label="3D hospital environment: drag to rotate, right-drag to pan, scroll to zoom"></canvas>
+          <div class="stage-topline"><span class="live-mark" aria-hidden="true"></span><span>HOSPITAL SERVICES / 3D</span></div>
+          <div class="area-quickbar" role="group" aria-label="Focus the camera on the hospital environment">
+            <button type="button" data-focus="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-focus="front" aria-pressed="false">Front view</button>
+            <button type="button" data-focus="top" aria-pressed="false">Aerial view</button>
+          </div>
+
+          <div id="factory-loading" class="factory-loading" role="status" aria-live="polite">
+            <div class="loading-track"><span></span></div>
+            <strong id="factory-loading-title">Loading MEETA Hospital Environment…</strong>
+            <small id="factory-loading-detail">Preparing 3D environment</small>
+            <button id="factory-retry" type="button" hidden>Try again</button>
+          </div>
+
+          <div class="workspace-toolbar" role="group" aria-label="Hospital animation and camera controls">
+            <div class="toolbar-group playback-group" role="group" aria-label="Animation playback">
+              <button type="button" id="play" title="Play hospital animations" aria-label="Play animation" disabled><span aria-hidden="true">▶</span> <span class="button-text">Play</span></button>
+              <button type="button" id="pause" title="Pause at current animation frame" aria-label="Pause animation" disabled><span aria-hidden="true">Ⅱ</span> <span class="button-text">Pause</span></button>
+              <button type="button" id="stop" title="Stop and return to the start" aria-label="Stop animation" disabled><span aria-hidden="true">■</span> <span class="button-text">Stop</span></button>
+            </div>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <div class="toolbar-group camera-group" role="group" aria-label="Camera controls">
+              <button type="button" id="zoom-out" title="Zoom out" aria-label="Zoom out" disabled>−</button>
+              <button type="button" id="zoom-in" title="Zoom in" aria-label="Zoom in" disabled>+</button>
+              <button type="button" id="view-front" title="Front view" disabled>Front</button>
+              <button type="button" id="view-top" title="Top-down view" disabled>Top</button>
+              <button type="button" id="view-bottom" title="View from below" disabled>Bottom</button>
+              <button type="button" id="fit" title="Fit the entire hospital environment" disabled>⟲ <span class="fit-text">Fit scene</span></button>
+              <button type="button" id="stage-fullscreen" title="Toggle viewer fullscreen" aria-label="Toggle viewer fullscreen">⛶</button>
+            </div>
+          </div>
+        </div>
+        <div class="retail-voice-status" id="voice-status" role="status">Optional hospital service announcements · Tap to hear MEETA.</div>
+        <div class="workspace-guide">
+          <span id="factory-status" role="status" aria-live="polite">Loading hospital scene…</span>
+          <span class="guide-actions">Drag to rotate <b>·</b> Right-drag to pan <b>·</b> Scroll to zoom</span>
+        </div>
+      </section>
+      <footer class="workspace-footer"><span>MAKE Labs Research and Development</span><span>MEETA Hospital Services · Interactive 3D workspace</span></footer>
+    </main>
+  </div>
+  <noscript>Enable JavaScript to explore MEETA Hospital Services.</noscript>
+
+  <script type="module" src="./src/hospital.js"></script>
+</body>
+</html>
